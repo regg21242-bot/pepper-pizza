@@ -21,7 +21,7 @@ def font(size, wdth=100):
         _fonts[k] = f
     return _fonts[k]
 
-def sprite(lines, size, fill, stroke=None, wdth=100, spacing=0.95, colors=None):
+def sprite(lines, size, fill, stroke=None, wdth=100, spacing=0.95, colors=None, visible=None):
     """Render multi-line text with a thick black outline + soft drop shadow into an RGBA image."""
     f = font(size, wdth)
     sw = stroke if stroke is not None else max(8, int(size * 0.13))
@@ -37,8 +37,16 @@ def sprite(lines, size, fill, stroke=None, wdth=100, spacing=0.95, colors=None):
         x = (w - widths[i]) // 2 + sw
         y = 10 + sw + i * lh
         col = colors[i] if colors else fill
-        ds.text((x + 7, y + 9), l, font=f, fill=(0, 0, 0, 110), stroke_width=sw, stroke_fill=(0, 0, 0, 110))
-        d.text((x, y), l, font=f, fill=col, stroke_width=sw, stroke_fill=(0, 0, 0))
+        if visible is None:
+            ds.text((x + 7, y + 9), l, font=f, fill=(0, 0, 0, 110), stroke_width=sw, stroke_fill=(0, 0, 0, 110))
+            d.text((x, y), l, font=f, fill=col, stroke_width=sw, stroke_fill=(0, 0, 0))
+        else:
+            cx = x
+            for k, wd in enumerate(l.split(' ')):
+                if visible[i][k]:
+                    ds.text((cx + 7, y + 9), wd, font=f, fill=(0, 0, 0, 110), stroke_width=sw, stroke_fill=(0, 0, 0, 110))
+                    d.text((cx, y), wd, font=f, fill=col, stroke_width=sw, stroke_fill=(0, 0, 0))
+                cx += f.getlength(wd + ' ')
     return Image.alpha_composite(sh, im)
 
 def pop_scale(t, dur=None):
@@ -123,7 +131,18 @@ def add_top(lines_, size, f0, f1, fill=YEL, colors=None, kind='title', rot=0):
 
 add_top(['¡Mi perrito era', 'así de chiquito!'], 112, 0, 60)
 add_top(['Día 1'], 170, 60, 156, fill=WHITE, kind='badge', rot=-5)
-add_top(['¿Qué le doy de', 'comer mañana?'], 118, int(39.86 * FPS), NF, colors=[WHITE, YEL])
+QF0 = int(round(39.86 * FPS))
+EV[:] = [e for e in EV if not (e[4] == 'sub' and e[0] >= QF0 - 1)]
+qlines = ['¿Qué le doy de', 'comer mañana?']
+qwords = [w for w in words if w['s'] >= 39.8]
+starts = [int(round(w['s'] * FPS)) for w in qwords]
+counts = [4, 2]
+for k, st in enumerate(starts):
+    n = k + 1
+    vis = [[j < n for j in range(4)], [4 + j < n for j in range(2)]]
+    sp = sprite(qlines, 118, YEL, colors=[WHITE, YEL], visible=vis)
+    end = starts[k + 1] if k + 1 < len(starts) else NF
+    EV.append((st, end, sp, (540, 1560), 'qword', 0))
 
 CNT_CANDS = [(790, 600), (290, 600), (790, 880), (290, 880), (540, 720)]
 for txt, f0, f1 in [('x2', 191, 252), ('x10', 374, 438), ('x15', 598, 669), ('x50', 816, 888)]:
@@ -141,6 +160,8 @@ def draw_frame(f):
         t = (f - f0) / FPS
         left = (f1 - f) / FPS
         s = pop_scale(t)
+        if kind == 'qword':
+            s = pop_scale((f - starts[0]) / FPS)
         r = rot
         if kind == 'counter':
             s *= 1 + 0.05 * math.sin(t * 9) if t > 0.2 else 1
