@@ -662,9 +662,6 @@ def set_cam(loc, target, lens):
     d = Vector(target) - Vector(loc)
     CAM.rotation_euler = d.to_track_quat('-Z', 'Y').to_euler()
     CAM.data.lens = lens
-    CAM.keyframe_insert('location')
-    CAM.keyframe_insert('rotation_euler')
-    CAM.data.keyframe_insert('lens')
 
 def sun_dir(rx=50, rz=-30):
     SUN.rotation_euler = (rad(rx), 0, rad(rz))
@@ -1093,14 +1090,22 @@ def bake(fn, f0, f1, frames=None):
         o.animation_data_clear()
     CAM.data.animation_data_clear()
     D = (f1 - f0) / FPS
+    # phase 1: compute every pose with no animation data present (nothing can overwrite it)
+    rec = {}
     for f in (frames if frames is not None else range(f0, f1)):
         t = (f - f0) / FPS
         reset_all()
         fn(t, D)
-        DOG.head.scale = DOG.head.scale  # keep
-        SC.frame_set(f)
-        key_all()
-        DOG.head.keyframe_insert('scale')
+        rec[f] = ([(tuple(o.location), tuple(o.rotation_euler), tuple(o.scale)) for o in ANIM], CAM.data.lens)
+    # phase 2: write keyframes at explicit frames
+    for f, (vals, lens) in rec.items():
+        for o, (l, r, sc) in zip(ANIM, vals):
+            o.location = l; o.rotation_euler = r; o.scale = sc
+            o.keyframe_insert('location', frame=f)
+            o.keyframe_insert('rotation_euler', frame=f)
+            o.keyframe_insert('scale', frame=f)
+        CAM.data.lens = lens
+        CAM.data.keyframe_insert('lens', frame=f)
 
 
 CHECK = bool(arg('--check', False))
