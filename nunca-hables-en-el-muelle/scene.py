@@ -73,6 +73,12 @@ PIER = SETS.build_pier()
 VIL = SETS.build_village()
 SEA = SETS.build_sea_and_sky()
 FOG = SETS.build_fog()
+from lib import town as TOWN
+TOWNOBJ = TOWN.build_town(VIL)
+BOAT = TOWN.boat()
+BOAT_S = 0.55
+# one small fishing boat drifting slowly out of the bay (positions are continuous in time across all shots)
+BOAT_PATH = [(0.0, (-10.5, -7.0, -0.73)), (60.7, (-14.5, -28.3, -0.73)), (90.0, (-16.5, -38.3, -0.73))]
 DZ = SETS.DECK_Z
 
 camd = bpy.data.cameras.new('cam')
@@ -113,15 +119,30 @@ for k, col in enumerate([(1.0, 0.55, 0.1), (0.3, 0.75, 1.0), (1.0, 0.85, 0.2), (
     FISH.append(f)
 
 CHARS = [NICO, NICOR, CHELA, BETO, MARU]
-ANIM = [CAM, SEA['moon'], PIER['bell'], BETO_LV, MARU_LV] + FISH + BZ.nodes()
+ANIM = [CAM, SEA['moon'], PIER['bell'], BETO_LV, MARU_LV, BOAT] + FISH + BZ.nodes()
 for c in CHARS:
     ANIM += c.nodes()
 seen = set()
 ANIM = [o for o in ANIM if not (o.name in seen or seen.add(o.name))]
-EXTRA_PROPS = [(CAM.data, 'lens'), (BZ.light.data, 'energy')]
+CAM.data.dof.use_dof = True
+CAM.data.dof.aperture_fstop = 64.0
+CAM.data.dof.focus_distance = 10.0
+EXTRA_PROPS = [(CAM.data, 'lens'), (BZ.light.data, 'energy'), (CAM.data, 'dof.focus_distance'), (CAM.data, 'dof.aperture_fstop')]
 
 DEFAULTS = {o.name: (tuple(o.location), tuple(o.rotation_euler), tuple(o.scale)) for o in ANIM}
-PROP_DEF = [getattr(d, a) for d, a in EXTRA_PROPS]
+def pget(d, a):
+    return d.path_resolve(a)
+
+
+def pset(d, a, v):
+    if '.' in a:
+        h, t = a.rsplit('.', 1)
+        setattr(d.path_resolve(h), t, v)
+    else:
+        setattr(d, a, v)
+
+
+PROP_DEF = [pget(d, a) for d, a in EXTRA_PROPS]
 
 
 def reset_all():
@@ -129,7 +150,7 @@ def reset_all():
         l, r, s = DEFAULTS[o.name]
         o.location = l; o.rotation_euler = r; o.scale = s
     for (d, a), v in zip(EXTRA_PROPS, PROP_DEF):
-        setattr(d, a, v)
+        pset(d, a, v)
     for c in CHARS:
         c.hide()
     BZ.hide()
@@ -341,6 +362,12 @@ def buzo7(k, T, yaw=0.0):
     buzo_drops(T)
 
 
+def focus_on_nico(fstop):
+    upd()
+    CAM.data.dof.focus_distance = (CAM.matrix_world.translation - NICO.head.matrix_world.translation).length
+    CAM.data.dof.aperture_fstop = fstop
+
+
 def S_7a(t, D, T):
     k = ease(clamp(t / (D * 0.85)))
     nico7(T, head=(rad(-8 - 14 * k), 0, 0))
@@ -348,6 +375,7 @@ def S_7a(t, D, T):
     set_cam(push(t, D, (4.8, N7[1] + 0.9, DZ + 0.45), (4.3, N7[1] + 0.95, DZ + 0.55)),
             (N7[0], N7[1] + 1.0, DZ + 1.35), 22)
     moon_at(rad(-16), rad(12))
+    focus_on_nico(1.0)
 
 
 def S_7b(t, D, T):
@@ -356,6 +384,7 @@ def S_7b(t, D, T):
     set_cam(push(t, D, (N7[0] + 1.3, N7[1] + 1.0, DZ + 0.85), (N7[0] + 1.2, N7[1] + 0.92, DZ + 0.9)),
             (N7[0] - 0.1, N7[1] + 0.4, DZ + 1.5), 17, t=T, shake_amp=0.003)
     moon_at(rad(15), rad(20))
+    focus_on_nico(1.2)
 
 
 # ---------------------------------------------------------------- shot table
@@ -377,16 +406,17 @@ def frames_of(t0, t1):
 def bake(fn, f0, f1, frames=None):
     for o in ANIM:
         o.animation_data_clear()
-    for d, a in EXTRA_PROPS:
+    for d in {id(d): d for d, a in EXTRA_PROPS}.values():
         d.animation_data_clear()
     D = (f1 - f0) / FPS
     rec = {}
     for f in (frames if frames is not None else range(f0, f1)):
         t = (f - f0) / FPS
         reset_all()
+        TOWN.boat_pose(BOAT, f / FPS, BOAT_PATH)
         fn(t, D, f / FPS)
         rec[f] = ([(tuple(o.location), tuple(o.rotation_euler), tuple(o.scale)) for o in ANIM],
-                  [getattr(d, a) for d, a in EXTRA_PROPS])
+                  [pget(d, a) for d, a in EXTRA_PROPS])
     for f, (vals, props) in rec.items():
         for o, (l, r, sc) in zip(ANIM, vals):
             o.location = l; o.rotation_euler = r; o.scale = sc
@@ -394,7 +424,7 @@ def bake(fn, f0, f1, frames=None):
             o.keyframe_insert('rotation_euler', frame=f)
             o.keyframe_insert('scale', frame=f)
         for (d, a), v in zip(EXTRA_PROPS, props):
-            setattr(d, a, v)
+            pset(d, a, v)
             d.keyframe_insert(a, frame=f)
 
 
@@ -446,6 +476,38 @@ def frame_report(sid, f):
 
 
 # ---------------------------------------------------------------- main
+if arg('--probe', False):
+    for sid, t0, t1, fn, memory in SHOTS:
+        if SHOTS_SEL and sid not in SHOTS_SEL.split(','):
+            continue
+        f0, f1 = frames_of(t0, t1)
+        for f in (f0, (f0 + f1) // 2, f1 - 1):
+            reset_all(); TOWN.boat_pose(BOAT, f / FPS, BOAT_PATH); fn((f - f0) / FPS, (f1 - f0) / FPS, f / FPS); upd()
+            v = world_to_camera_view(SC, CAM, BOAT.matrix_world.translation + Vector((0, 0, 1)))
+            nv = world_to_camera_view(SC, CAM, NICO.head.matrix_world.translation)
+            bv = world_to_camera_view(SC, CAM, BZ.helmet.matrix_world.translation)
+            print('PROBE', sid, f, 'boat %.2f %.2f %.1f' % tuple(v), 'nico %.2f %.2f' % tuple(nv)[:2], 'buzo %.2f %.2f' % tuple(bv)[:2],
+                  'boatpos', tuple(round(c, 1) for c in BOAT.location))
+    sys.exit(0)
+if arg('--ray', False):
+    sx, sy, pz = [float(v) for v in arg('--ray').split(',')]
+    for sid, t0, t1, fn, memory in SHOTS:
+        if sid != SHOTS_SEL:
+            continue
+        f0, f1 = frames_of(t0, t1); f = (f0 + f1) // 2
+        reset_all(); fn((f - f0) / FPS, (f1 - f0) / FPS, f / FPS); upd()
+        fr = CAM.data.view_frame(scene=SC)   # tr, br, bl, tl
+        xs = [v.x for v in fr]; ys = [v.y for v in fr]
+        p = Vector((min(xs) + (max(xs) - min(xs)) * sx, min(ys) + (max(ys) - min(ys)) * sy, fr[0].z))
+        o = CAM.matrix_world.translation; d = (CAM.matrix_world.to_3x3() @ p).normalized()
+        u = (pz - o.z) / d.z
+        print('RAY', sid, f, tuple(round(c, 2) for c in (o + d * u)), 'dist %.1f' % u)
+    sys.exit(0)
+if arg('--validate', False):
+    for line in TOWN.validate(ignore_pairs=()):
+        print('VAL', line)
+    print('VALIDATED', flush=True)
+    sys.exit(0)
 os.makedirs(OUT, exist_ok=True)
 sel = SHOTS_SEL.split(',') if SHOTS_SEL else None
 meta = []
@@ -457,7 +519,7 @@ for sid, t0, t1, fn, memory in SHOTS:
     D = (f1 - f0) / FPS
     if CHECK:
         for f in range(f0, f1, 3):
-            reset_all(); fn((f - f0) / FPS, D, f / FPS); upd(); frame_report(sid, f)
+            reset_all(); TOWN.boat_pose(BOAT, f / FPS, BOAT_PATH); fn((f - f0) / FPS, D, f / FPS); upd(); frame_report(sid, f)
         print('CHECKED', sid, flush=True)
         continue
     if STILLS:
