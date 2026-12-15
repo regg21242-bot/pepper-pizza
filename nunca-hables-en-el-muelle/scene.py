@@ -119,7 +119,7 @@ for k, col in enumerate([(1.0, 0.55, 0.1), (0.3, 0.75, 1.0), (1.0, 0.85, 0.2), (
     FISH.append(f)
 
 CHARS = [NICO, NICOR, CHELA, BETO, MARU]
-ANIM = [CAM, SEA['moon'], PIER['bell'], BETO_LV, MARU_LV, BOAT] + FISH + BZ.nodes()
+ANIM = [CAM, SEA['moon'], SEA['moon_face'], PIER['bell'], BETO_LV, MARU_LV, BOAT] + FISH + BZ.nodes()
 for c in CHARS:
     ANIM += c.nodes()
 seen = set()
@@ -185,8 +185,21 @@ def moon_at(yaw_off=0.0, elev=0.0, dist=300.0):
     pitch = math.asin(max(-1, min(1, fwd.z))) + elev
     d = Vector((math.cos(pitch) * math.cos(yaw), math.cos(pitch) * math.sin(yaw), math.sin(pitch)))
     SEA['moon'].location = CAM.location + d * dist
+    # the moon always shows the same face (local -Y) to the camera, like the real one
+    # and is squeezed along the radial direction to cancel the wide-angle stretch near the frame edge
+    from mathutils import Matrix
+    cosang = max(0.3, d.dot(fwd))
+    rdir = d * d.dot(fwd) - fwd
+    rdir = rdir.normalized() if rdir.length > 1e-6 else (CAM.rotation_euler.to_matrix() @ Vector((1, 0, 0)))
+    zax = rdir.cross(d).normalized()
+    rot = Matrix((rdir, d, zax)).transposed()
+    SEA['moon'].rotation_euler = rot.to_euler()
     s = dist / 300.0
-    SEA['moon'].scale = (s, s, s)
+    SEA['moon'].scale = (s * cosang, s, s)
+    # the face keeps the same orientation in every shot: -Y to the camera, Z = world up (projected)
+    up = Vector((0, 0, 1)); zf = (up - d * up.dot(d)).normalized(); xf = d.cross(zf).normalized()
+    want = Matrix((xf, d, zf)).transposed()
+    SEA['moon_face'].rotation_euler = (rot.transposed() @ want).to_euler()
 
 
 def push(t, D, a, b):

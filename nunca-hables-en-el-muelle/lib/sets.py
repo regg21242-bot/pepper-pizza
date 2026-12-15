@@ -259,7 +259,31 @@ def build_sea_and_sky(moon_loc=(-40, -260, 95)):
     sea = box('sea', (600, 600, 0.02), (0, -250, -0.01), (0, 0, 0), None, 0, material=water_material())
     sea.location = (0, -296, -0.01)
     S['sea'] = sea
-    S['moon'] = sphere('moon', 14, moon_loc, (0.9, 0.95, 1.0), None, emit=6.0, rough=1.0, seg=32)
+    S['moon'] = empty('moon', moon_loc)                  # squash frame (radial lens correction)
+    S['moon_face'] = sphere('moon_face', 14, (0, 0, 0), (0.9, 0.95, 1.0), S['moon'], emit=6.0, rough=1.0, seg=64)
+    S['moon_face'].data.materials[0] = moon_material()
+    # soft halo around the moon (camera-facing glow shell)
+    hm = bpy.data.materials.new('moon_halo')
+    if hm.node_tree is None:
+        hm.use_nodes = True
+    nt = hm.node_tree
+    for n in list(nt.nodes):
+        nt.nodes.remove(n)
+    o_ = nt.nodes.new('ShaderNodeOutputMaterial'); lw = nt.nodes.new('ShaderNodeLayerWeight'); lw.inputs['Blend'].default_value = 0.5
+    pw = nt.nodes.new('ShaderNodeMath'); pw.operation = 'POWER'; pw.inputs[1].default_value = 4.0
+    inv = nt.nodes.new('ShaderNodeMath'); inv.operation = 'SUBTRACT'; inv.inputs[0].default_value = 1.0
+    nt.links.new(lw.outputs['Facing'], inv.inputs[1]); nt.links.new(inv.outputs[0], pw.inputs[0])
+    mul = nt.nodes.new('ShaderNodeMath'); mul.operation = 'MULTIPLY'; mul.inputs[1].default_value = 0.16
+    nt.links.new(pw.outputs[0], mul.inputs[0])
+    tr = nt.nodes.new('ShaderNodeBsdfTransparent'); em = nt.nodes.new('ShaderNodeEmission')
+    em.inputs['Color'].default_value = lrgb((0.7, 0.85, 1.0)); em.inputs['Strength'].default_value = 1.0
+    mx = nt.nodes.new('ShaderNodeMixShader')
+    nt.links.new(mul.outputs[0], mx.inputs[0]); nt.links.new(tr.outputs[0], mx.inputs[1]); nt.links.new(em.outputs[0], mx.inputs[2])
+    nt.links.new(mx.outputs[0], o_.inputs['Surface'])
+    halo = sphere('moon_halo', 14 * 1.5, (0, 0, 0), (0, 0, 0), S['moon'], material=hm, seg=48)
+    halo.visible_shadow = False
+    halo.visible_diffuse = False
+    halo.visible_glossy = False
     d = bpy.data.lights.new('moonlight', 'SUN')
     d.energy = 0.55
     d.color = (0.62, 0.78, 1.0)
@@ -296,3 +320,103 @@ def build_fog(region=((-40, 40), (-60, 12)), height=1.6, density=0.14):
     o = box('fogbox', (x1 - x0, y1 - y0, height), ((x0 + x1) / 2, (y0 + y1) / 2, height / 2 - 0.05), (0, 0, 0), None, 0,
             material=m)
     return o
+
+
+# ---------------------------------------------------------------- realistic moon surface (emissive, procedural)
+def moon_material(strength=1.35):
+    """Grey lunar surface: dark 'maria' patches, three hero craters (big, medium, small) on the face
+    that looks at the camera (local -Y), and a field of smaller craters of mixed sizes. Each crater
+    has a darker floor, a bright rim and a soft outer ejecta ring."""
+    m = bpy.data.materials.new('moon_surface')
+    if m.node_tree is None:
+        m.use_nodes = True
+    nt = m.node_tree
+    for n in list(nt.nodes):
+        nt.nodes.remove(n)
+    N, L = nt.nodes, nt.links
+    out = N.new('ShaderNodeOutputMaterial')
+    em = N.new('ShaderNodeEmission'); em.inputs['Strength'].default_value = strength
+    L.new(em.outputs[0], out.inputs['Surface'])
+    tc = N.new('ShaderNodeTexCoord')
+    nrm = N.new('ShaderNodeVectorMath'); nrm.operation = 'NORMALIZE'
+    L.new(tc.outputs['Object'], nrm.inputs[0])
+    P = nrm.outputs[0]
+
+    def math(op, a, b=None, c=None):
+        n = N.new('ShaderNodeMath'); n.operation = op
+        for i, v in enumerate((a, b, c)):
+            if v is None:
+                continue
+            if isinstance(v, (int, float)):
+                n.inputs[i].default_value = v
+            else:
+                L.new(v, n.inputs[i])
+        return n.outputs[0]
+
+    def crater(dist, r, depth=0.3, rim=0.22, mask=None):
+        """brightness multiplier (1 = no change) for a crater of radius r given a distance socket"""
+        floor = math('SUBTRACT', 1.0, math('SMOOTH_MIN', 1.0, math('DIVIDE', dist, r * 0.85), 0.25))
+        floor = math('MAXIMUM', math('MULTIPLY', math('SUBTRACT', 1.0, math('DIVIDE', dist, r)), 4.0), 0.0)
+        floor = math('MINIMUM', floor, 1.0)
+        band = math('MAXIMUM', math('SUBTRACT', 1.0, math('DIVIDE', math('ABSOLUTE', math('SUBTRACT', dist, r)), r * 0.16)), 0.0)
+        eject = math('MAXIMUM', math('SUBTRACT', 1.0, math('DIVIDE', math('ABSOLUTE', math('SUBTRACT', dist, r * 1.45)), r * 0.45)), 0.0)
+        v = math('ADD', math('SUBTRACT', 1.0, math('MULTIPLY', floor, depth)),
+                 math('ADD', math('MULTIPLY', band, rim), math('MULTIPLY', eject, rim * 0.25)))
+        if mask is not None:   # v' = 1 + (v - 1) * mask
+            v = math('ADD', 1.0, math('MULTIPLY', math('SUBTRACT', v, 1.0), mask))
+        return v
+
+    factors = []
+    # maria (dark seas)
+    nz = N.new('ShaderNodeTexNoise'); nz.inputs['Scale'].default_value = 1.25; nz.inputs['Detail'].default_value = 5
+    nz.inputs['Roughness'].default_value = 0.55
+    L.new(P, nz.inputs['Vector'])
+    mr = N.new('ShaderNodeMapRange')
+    mr.inputs['From Min'].default_value = 0.4; mr.inputs['From Max'].default_value = 0.54
+    mr.inputs['To Min'].default_value = 1.0; mr.inputs['To Max'].default_value = 0.42
+    L.new(nz.outputs['Fac'], mr.inputs['Value'])
+    factors.append(mr.outputs['Result'])
+    # fine regolith speckle
+    nz2 = N.new('ShaderNodeTexNoise'); nz2.inputs['Scale'].default_value = 40.0; nz2.inputs['Detail'].default_value = 2
+    L.new(P, nz2.inputs['Vector'])
+    factors.append(math('ADD', 0.9, math('MULTIPLY', nz2.outputs['Fac'], 0.2)))
+    # hero craters on the camera-facing side (-Y): big, medium, small
+    for cx, cz, r, dep in [(-0.28, 0.35, 0.30, 0.42), (0.38, -0.25, 0.17, 0.45), (0.05, -0.55, 0.09, 0.5),
+                           (0.55, 0.42, 0.07, 0.45)]:
+        cy = -math_sqrt(max(0.0, 1 - cx * cx - cz * cz))
+        d = N.new('ShaderNodeVectorMath'); d.operation = 'DISTANCE'
+        L.new(P, d.inputs[0]); d.inputs[1].default_value = (cx, cy, cz)
+        factors.append(crater(d.outputs['Value'], r, dep))
+    # crater fields of several sizes (only some voronoi cells get a crater)
+    for scale, r, thr, dep in [(5.0, 0.32, 0.55, 0.35), (11.0, 0.3, 0.5, 0.32), (24.0, 0.28, 0.45, 0.3)]:
+        vo = N.new('ShaderNodeTexVoronoi'); vo.inputs['Scale'].default_value = scale
+        vo.inputs['Randomness'].default_value = 0.9
+        L.new(P, vo.inputs['Vector'])
+        sep = N.new('ShaderNodeSeparateColor'); L.new(vo.outputs['Color'], sep.inputs[0])
+        mask = math('GREATER_THAN', sep.outputs[0], thr)
+        # random radius per cell (0.6..1.0 of r)
+        rr = math('MULTIPLY_ADD', sep.outputs[1], r * 0.4, r * 0.6)
+        dist = vo.outputs['Distance']
+        floor = math('MINIMUM', math('MAXIMUM', math('MULTIPLY', math('SUBTRACT', 1.0, math('DIVIDE', dist, rr)), 4.0), 0.0), 1.0)
+        band = math('MAXIMUM', math('SUBTRACT', 1.0, math('DIVIDE', math('ABSOLUTE', math('SUBTRACT', dist, rr)), math('MULTIPLY', rr, 0.18))), 0.0)
+        v = math('ADD', math('SUBTRACT', 1.0, math('MULTIPLY', floor, dep)), math('MULTIPLY', band, 0.18))
+        factors.append(math('ADD', 1.0, math('MULTIPLY', math('SUBTRACT', v, 1.0), mask)))
+    # multiply everything
+    tot = factors[0]
+    for f in factors[1:]:
+        tot = math('MULTIPLY', tot, f)
+    # gentle limb darkening
+    lw = N.new('ShaderNodeLayerWeight'); lw.inputs['Blend'].default_value = 0.5
+    tot = math('MULTIPLY', tot, math('SUBTRACT', 1.0, math('MULTIPLY', lw.outputs['Facing'], 0.35)))
+    rgb = N.new('ShaderNodeMix'); rgb.data_type = 'RGBA'; rgb.blend_type = 'MULTIPLY'; rgb.inputs[0].default_value = 1.0
+    rgb.inputs[6].default_value = lrgb((0.93, 0.93, 0.9))
+    comb = N.new('ShaderNodeCombineXYZ')
+    for i in range(3):
+        L.new(tot, comb.inputs[i])
+    L.new(comb.outputs[0], rgb.inputs[7])
+    L.new(rgb.outputs[2], em.inputs['Color'])
+    return m
+
+
+def math_sqrt(x):
+    return math.sqrt(x)
