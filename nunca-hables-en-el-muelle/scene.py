@@ -20,6 +20,7 @@ SAMPLES = int(arg('--samples', 8))
 SHOTS_SEL = arg('--shots', None)
 STILLS = bool(arg('--stills', False))
 STILL_POS = arg('--pos', '0.5')
+STEP = int(arg('--step', 1))
 CHECK = bool(arg('--check', False))
 EXPORT = arg('--export-faces', None)
 OUT = arg('--out', os.path.join(HERE, 'frames'))
@@ -97,8 +98,36 @@ MARU = CH.build_maru()
 BZ = CH.Buzo()
 BETO_LV = empty('beto_coral_level', (0, 0, -50))
 MARU_LV = empty('maru_coral_level', (0, 0, -50))
+CHAR_GLOW = 0.22      # a touch of self-illumination so the characters read brighter at night
+
+
+def brighten(chars, k=CHAR_GLOW):
+    done = set()
+    for c in chars:
+        for o in c.meshes():
+            if o.type != 'MESH':
+                continue
+            for m in o.data.materials:
+                if m is None or m.name in done or not m.node_tree:
+                    continue
+                done.add(m.name)
+                b = m.node_tree.nodes.get('Principled BSDF')
+                if b is None:
+                    continue
+                if b.inputs['Emission Strength'].default_value > 0.05:
+                    continue
+                bc = b.inputs['Base Color']
+                if bc.is_linked:
+                    m.node_tree.links.new(bc.links[0].from_socket, b.inputs['Emission Color'])
+                else:
+                    b.inputs['Emission Color'].default_value = bc.default_value
+                b.inputs['Emission Strength'].default_value = k
+
+
+brighten([NICO, NICOR, CHELA])
 CH.add_coral(BETO, BETO_LV)
 CH.add_coral(MARU, MARU_LV)
+brighten([BETO, MARU])
 BETO_BR = CH.coral_branches(BETO, 16, 5)
 MARU_BR = CH.coral_branches(MARU, 16, 8)
 for _g in BETO_BR + MARU_BR:
@@ -506,7 +535,7 @@ def S_4c(t, D, T):
     NICO.pose(loc=(B.x, B.y + 0.42, B.z + 0.86), rotz=0.0, body=(rad(-90), 0, 0), mouth=talk(T, 8, 1.0),
               brows=-0.15, blink=1.0, head=(rad(-6), 0, rad(-12)),
               armN=(rad(-12), rad(-6), 0), armP=(rad(-12), rad(6), 0))
-    set_cam(push(t, D, B + Vector((0.55, 0.45, 1.75)), B + Vector((0.45, 0.65, 1.62))), B + Vector((0.0, 1.68, 0.92)), 30)
+    set_cam(push(t, D, B + Vector((0.3, 0.75, 2.15)), B + Vector((0.25, 0.95, 2.0))), B + Vector((0.0, 1.62, 0.95)), 30)
     focus_on(NICO, 2.4)
 
 
@@ -573,7 +602,7 @@ def S_5a(t, D, T):
 def S_5b(t, D, T):
     boat_cast(T, chela_mouth=talk(T, 8) if 38.1 < T < 38.9 else 'closed', chela_head=(rad(8), 0, 0),
               nico_head=(rad(-10), 0, rad(5)))
-    set_cam(push(t, D, PL(-0.85, 1.55, 1.5), PL(-0.78, 1.38, 1.48)), PL(0.0, -0.8, 1.25), 30)
+    set_cam(push(t, D, PL(-1.15, 1.7, 1.75), PL(-1.05, 1.5, 1.7)), PL(0.0, -0.8, 1.25), 30)
     moon_at(rad(15), rad(15))
     focus_on(NICO, 2.0)
 
@@ -595,7 +624,7 @@ def S_5d(t, D, T):
 def S_5e(t, D, T):
     boat_cast(T, chela_signs=True, nico_signs=T > 43.9, chela_head=(rad(12), 0, 0), nico_head=(rad(8), 0, 0),
               nico_brows=0.3)
-    set_cam(push(t, D, PL(0.55, -2.0, 1.95), PL(0.48, -1.75, 1.85)), PL(0.0, 0.55, 1.15), 28)
+    set_cam(push(t, D, PL(0.8, -2.5, 2.45), PL(0.7, -2.2, 2.3)), PL(0.0, 0.7, 1.25), 28)
     moon_at(rad(-14), rad(18))
 
 
@@ -707,6 +736,9 @@ def mirror_glass(on):
     for o in NICO.meshes():
         o.visible_glossy = not on
         o.visible_shadow = not on
+    for o in [BZ.glow] + list(BZ.glow.children_recursive):
+        o.hide_render = on
+    BZ.light.visible_glossy = not on
 
 
 def S_7c(t, D, T):
@@ -735,7 +767,8 @@ def S_7d(t, D, T):
     nico7(T, mouth=m, brows=1.0, head=(rad(-20), 0, rad(3) * math.sin(T * 7)),
           arms=dict(armN=(rad(-70), rad(-38), 0), armP=(rad(-70), rad(38), 0)))
     buzo7(1.0, T, rad(20))
-    BZ.light.data.energy = 55
+    BZ.light.data.energy = 18
+    BZ.glow.scale = (0.45, 0.45, 0.45)
     upd()
     h = NICO.head.matrix_world @ Vector((0, 0, 0.3))
     set_cam(push(t, D, h + Vector((-0.55, 0.85, 0.05)), h + Vector((-0.45, 0.7, 0.04))), h, 36, t=T, shake_amp=0.006)
@@ -1049,6 +1082,7 @@ for sid, t0, t1, fn, memory in SHOTS:
         bake(fn, f0, f1)
         SC.frame_start = f0
         SC.frame_end = f1 - 1
+        SC.frame_step = STEP
         SC.render.filepath = os.path.join(OUT, 'f_')
         bpy.ops.render.render(animation=True)
         print('SHOT', sid, 'done', flush=True)

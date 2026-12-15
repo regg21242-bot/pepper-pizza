@@ -139,7 +139,7 @@ def footprints(n=12):
     b.inputs['Roughness'].default_value = 0.05
     b.inputs['Specular IOR Level'].default_value = 0.8
     b.inputs['Emission Color'].default_value = lrgb((0.25, 0.95, 0.85))
-    b.inputs['Emission Strength'].default_value = 0.9
+    b.inputs['Emission Strength'].default_value = 0.15
     out = []
     for k in range(n):
         r = empty('fp%d' % k)
