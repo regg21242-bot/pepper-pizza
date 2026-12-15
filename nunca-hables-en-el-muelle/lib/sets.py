@@ -1,0 +1,298 @@
+"""Night pier in a Baja California Sur fishing village. Pier runs from the shore (y=+2) out to sea (-Y)."""
+import bpy, math, random
+from mathutils import Vector
+from .common import (box, sphere, cyl, curve_obj, mesh_obj, empty, mat, lrgb, point_light, link, rad, PI)
+
+DECK_Z = 1.6           # top of the planks
+PIER_Y0, PIER_Y1 = 2.0, -34.0
+BELL_Y = -32.6
+LANTERN_YS = (0.5, -8.0, -16.0)
+WARM = (1.0, 0.62, 0.28)
+
+
+def nodes_mat(name):
+    m = bpy.data.materials.new(name)
+    if m.node_tree is None:
+        m.use_nodes = True
+    return m, m.node_tree
+
+
+def build_world(strength=1.0):
+    w = bpy.data.worlds.new('night')
+    bpy.context.scene.world = w
+    if w.node_tree is None:
+        w.use_nodes = True
+    nt = w.node_tree
+    for n in list(nt.nodes):
+        nt.nodes.remove(n)
+    tc = nt.nodes.new('ShaderNodeTexCoord')
+    sep = nt.nodes.new('ShaderNodeSeparateXYZ')
+    ramp = nt.nodes.new('ShaderNodeValToRGB')
+    nt.links.new(tc.outputs['Generated'], sep.inputs[0])
+    nt.links.new(sep.outputs['Z'], ramp.inputs['Fac'])
+    ramp.color_ramp.elements[0].position = 0.48
+    ramp.color_ramp.elements[0].color = lrgb((0.05, 0.16, 0.25))
+    ramp.color_ramp.elements[1].position = 0.9
+    ramp.color_ramp.elements[1].color = lrgb((0.01, 0.03, 0.09))
+    # stars
+    vor = nt.nodes.new('ShaderNodeTexVoronoi'); vor.inputs['Scale'].default_value = 180.0
+    nt.links.new(tc.outputs['Generated'], vor.inputs['Vector'])
+    lt = nt.nodes.new('ShaderNodeMath'); lt.operation = 'LESS_THAN'; lt.inputs[1].default_value = 0.035
+    nt.links.new(vor.outputs['Distance'], lt.inputs[0])
+    up = nt.nodes.new('ShaderNodeMath'); up.operation = 'GREATER_THAN'; up.inputs[1].default_value = 0.56
+    nt.links.new(sep.outputs['Z'], up.inputs[0])
+    st = nt.nodes.new('ShaderNodeMath'); st.operation = 'MULTIPLY'
+    nt.links.new(lt.outputs[0], st.inputs[0]); nt.links.new(up.outputs[0], st.inputs[1])
+    st2 = nt.nodes.new('ShaderNodeMath'); st2.operation = 'MULTIPLY'; st2.inputs[1].default_value = 0.8
+    nt.links.new(st.outputs[0], st2.inputs[0])
+    add = nt.nodes.new('ShaderNodeMix'); add.data_type = 'RGBA'; add.blend_type = 'ADD'
+    add.inputs[0].default_value = 1.0
+    nt.links.new(ramp.outputs['Color'], add.inputs[6])
+    comb = nt.nodes.new('ShaderNodeCombineXYZ')
+    for i in range(3):
+        nt.links.new(st2.outputs[0], comb.inputs[i])
+    nt.links.new(comb.outputs[0], add.inputs[7])
+    bg = nt.nodes.new('ShaderNodeBackground')
+    bg.inputs['Strength'].default_value = strength
+    nt.links.new(add.outputs[2], bg.inputs['Color'])
+    out = nt.nodes.new('ShaderNodeOutputWorld')
+    nt.links.new(bg.outputs['Background'], out.inputs['Surface'])
+    return w
+
+
+def water_material():
+    m, nt = nodes_mat('sea')
+    b = nt.nodes['Principled BSDF']
+    b.inputs['Base Color'].default_value = lrgb((0.0, 0.07, 0.09))
+    b.inputs['Roughness'].default_value = 0.06
+    b.inputs['Specular IOR Level'].default_value = 0.7
+    tc = nt.nodes.new('ShaderNodeTexCoord')
+    mp = nt.nodes.new('ShaderNodeMapping'); mp.inputs['Scale'].default_value = (0.35, 0.6, 1)
+    nz = nt.nodes.new('ShaderNodeTexNoise'); nz.noise_dimensions = '4D'
+    nz.inputs['Scale'].default_value = 2.5; nz.inputs['Detail'].default_value = 4
+    nt.links.new(tc.outputs['Object'], mp.inputs['Vector']); nt.links.new(mp.outputs['Vector'], nz.inputs['Vector'])
+    # animate the waves with a driver on W
+    fc = nz.inputs['W'].driver_add('default_value')
+    fc.driver.expression = 'frame/45'
+    bump = nt.nodes.new('ShaderNodeBump'); bump.inputs['Strength'].default_value = 0.35
+    nt.links.new(nz.outputs['Fac'], bump.inputs['Height'])
+    nt.links.new(bump.outputs['Normal'], b.inputs['Normal'])
+    return m
+
+
+def wood_mat(tone):
+    m, nt = nodes_mat('wood%.2f' % tone)
+    b = nt.nodes['Principled BSDF']
+    b.inputs['Roughness'].default_value = 0.85
+    tc = nt.nodes.new('ShaderNodeTexCoord')
+    wave = nt.nodes.new('ShaderNodeTexWave'); wave.inputs['Scale'].default_value = 3.0
+    wave.inputs['Distortion'].default_value = 6.0
+    nt.links.new(tc.outputs['Object'], wave.inputs['Vector'])
+    mix = nt.nodes.new('ShaderNodeMix'); mix.data_type = 'RGBA'
+    c = (0.42 * tone, 0.32 * tone, 0.24 * tone)
+    mix.inputs[6].default_value = lrgb(c)
+    mix.inputs[7].default_value = lrgb((c[0] * 0.65, c[1] * 0.65, c[2] * 0.7))
+    nt.links.new(wave.outputs['Fac'], mix.inputs[0])
+    nt.links.new(mix.outputs[2], b.inputs['Base Color'])
+    return m
+
+
+def build_pier(lanterns=True):
+    P = {}
+    root = empty('pier')
+    woods = [wood_mat(t) for t in (0.8, 0.95, 1.1, 0.7)]
+    random.seed(1)
+    y = PIER_Y0
+    k = 0
+    P['planks'] = []
+    while y > PIER_Y1:
+        w = random.uniform(-0.05, 0.05)
+        o = box('plank%d' % k, (3.2 + random.uniform(-0.15, 0.15), 0.27, 0.07), (w, y, DECK_Z - 0.035),
+                (0, 0, 0), root, 0.012, rot=(random.uniform(-0.02, 0.02), random.uniform(-0.015, 0.015), random.uniform(-0.02, 0.02)),
+                material=woods[k % 4])
+        P['planks'].append(o)
+        y -= 0.31
+        k += 1
+    dark = wood_mat(0.55)
+    for sx in (-1.15, 1.15):
+        box('stringer%.1f' % sx, (0.2, PIER_Y0 - PIER_Y1, 0.3), (sx, (PIER_Y0 + PIER_Y1) / 2, DECK_Z - 0.22), (0, 0, 0), root, 0.02, material=dark)
+    barn = mat((0.85, 0.85, 0.8), 0.9)
+    weed = mat((0.1, 0.35, 0.15), 0.6)
+    yy = PIER_Y0 - 0.2
+    i = 0
+    while yy > PIER_Y1:
+        for sx in (-1.55, 1.55):
+            h_above = 0.85 if random.random() > 0.15 else 0.45
+            cyl('post%d_%d' % (i, sx > 0), 0.13, 3.2 + h_above, (sx, yy, -1.6 + (3.2 + h_above) / 2), (0, 0, 0), root,
+                verts=10, material=dark, rot=(random.uniform(-0.03, 0.03), random.uniform(-0.04, 0.04), 0))
+            for b in range(4):
+                a = random.uniform(0, 2 * PI)
+                sphere('barn%d_%d_%d' % (i, sx > 0, b), 0.04, (sx + 0.13 * math.cos(a), yy + 0.13 * math.sin(a),
+                       random.uniform(-0.2, 0.9)), (0, 0, 0), root, material=barn, seg=8)
+            curve_obj('pweed%d_%d' % (i, sx > 0), [(sx + 0.14, yy - 0.05, 0.9 - j * 0.25) for j in range(5)], 0.02, (0, 0, 0),
+                      root, material=weed, taper=[1, 0.8, 0.7, 0.5, 0.3])
+        i += 1
+        yy -= 3.0
+    # railings (some broken / missing)
+    random.seed(4)
+    yy = PIER_Y0 - 0.2
+    j = 0
+    while yy - 3 > PIER_Y1:
+        for sx in (-1.55, 1.55):
+            r = random.random()
+            if r < 0.15:
+                continue
+            tilt = 0.0 if r > 0.3 else random.choice([-0.25, 0.25])
+            box('rail%d_%d' % (j, sx > 0), (0.09, 3.0, 0.1), (sx, yy - 1.5, DECK_Z + 0.75 - abs(tilt) * 0.6), (0, 0, 0), root,
+                0.015, rot=(tilt, 0, 0), material=woods[j % 4])
+        j += 1
+        yy -= 3.0
+    # lanterns (warm)
+    P['lanterns'] = []
+    if lanterns:
+        lamp_glass = mat(WARM, 0.3, emit=14.0)
+        metal = mat((0.08, 0.08, 0.09), 0.5, metal=0.6)
+        for n, ly in enumerate(LANTERN_YS):
+            lx = -1.55
+            box('lpost%d' % n, (0.12, 0.12, 2.3), (lx, ly, DECK_Z + 1.15), (0, 0, 0), root, 0.02, material=metal)
+            box('larm%d' % n, (0.5, 0.06, 0.06), (lx + 0.22, ly, DECK_Z + 2.25), (0, 0, 0), root, 0.01, material=metal)
+            box('lcap%d' % n, (0.28, 0.28, 0.06), (lx + 0.45, ly, DECK_Z + 2.12), (0, 0, 0), root, 0.01, material=metal)
+            box('lglass%d' % n, (0.2, 0.2, 0.26), (lx + 0.45, ly, DECK_Z + 1.95), (0, 0, 0), root, 0.01, material=lamp_glass)
+            P['lanterns'].append(point_light('llight%d' % n, (lx + 0.45, ly, DECK_Z + 1.9), WARM, 90.0, 0.12))
+    # bell frame at the end
+    bell_root = empty('bellframe', (0, BELL_Y, DECK_Z))
+    for sx in (-0.75, 0.75):
+        box('bpost%.1f' % sx, (0.16, 0.16, 2.9), (sx, 0, 1.45), (0, 0, 0), bell_root, 0.02, material=dark)
+    box('bbeam', (1.8, 0.2, 0.18), (0, 0, 2.85), (0, 0, 0), bell_root, 0.02, material=dark)
+    box('broof', (2.1, 0.6, 0.08), (0, 0, 3.05), (0, 0, 0), bell_root, 0.02, material=dark, rot=(0, 0.08, 0))
+    bronze = mat((0.75, 0.55, 0.25), 0.3, metal=0.9)
+    P['bell'] = empty('bell', (0, 0, 2.72), bell_root)
+    cyl('bellbody', 0.36, 0.55, (0, 0, -0.33), (0, 0, 0), P['bell'], r2=0.18, material=bronze, verts=40, bevel=0.03)
+    sphere('belltop', 0.18, (0, 0, -0.05), (0, 0, 0), P['bell'], (1, 1, 0.6), material=bronze)
+    cyl('belllip', 0.39, 0.06, (0, 0, -0.6), (0, 0, 0), P['bell'], material=bronze, verts=40)
+    sphere('clapper', 0.07, (0, 0, -0.62), (0, 0, 0), P['bell'], material=mat((0.2, 0.2, 0.2), 0.4, metal=0.8))
+    curve_obj('rope', [(0.0, 0, -0.62), (0.05, 0.0, -1.1), (0.02, 0.0, -1.6)], 0.025, (0.7, 0.6, 0.4), P['bell'], rough=0.9)
+    P['bell_light'] = point_light('belllight', (0, BELL_Y - 0.6, DECK_Z + 2.9), (1.0, 0.75, 0.45), 12.0, 0.2)
+    P['root'] = root
+    return P
+
+
+def panga(name, loc, rotz, hull=(0.95, 0.95, 0.95), stripe=(0.1, 0.45, 0.8)):
+    r = empty(name, loc)
+    r.rotation_euler = (0, 0, rotz)
+    L, W, Hh = 6.5, 1.8, 0.75
+    v = [(-W / 2, L / 2, Hh), (W / 2, L / 2, Hh), (W / 2 * 0.8, L / 2, 0), (-W / 2 * 0.8, L / 2, 0),
+         (-W / 2, -L / 4, Hh), (W / 2, -L / 4, Hh), (W / 2 * 0.7, -L / 4, 0.05), (-W / 2 * 0.7, -L / 4, 0.05),
+         (0, -L / 2, Hh + 0.15), (0, -L / 2 + 0.3, 0.2)]
+    f = [(0, 1, 2, 3), (4, 0, 3, 7), (1, 5, 6, 2), (3, 2, 6, 7), (4, 8, 9, 7), (5, 6, 9, 8), (7, 6, 9)]
+    hull_o = mesh_obj(name + 'hull', v, f, hull, r, rough=0.4)
+    md = hull_o.modifiers.new('sol', 'SOLIDIFY'); md.thickness = 0.06
+    box(name + 'stripe', (W * 1.01, L * 0.7, 0.12), (0, 0.4, Hh - 0.12), stripe, r, 0.02)
+    box(name + 'seat1', (W * 0.9, 0.3, 0.06), (0, 0.8, Hh - 0.2), (0.5, 0.35, 0.2), r, 0.02)
+    box(name + 'seat2', (W * 0.85, 0.3, 0.06), (0, -0.8, Hh - 0.2), (0.5, 0.35, 0.2), r, 0.02)
+    box(name + 'motor', (0.35, 0.4, 0.7), (0, L / 2 + 0.15, Hh + 0.1), (0.15, 0.15, 0.17), r, 0.06)
+    box(name + 'motorleg', (0.12, 0.15, 0.8), (0, L / 2 + 0.2, Hh - 0.45), (0.15, 0.15, 0.17), r, 0.02)
+    return r
+
+
+def build_village():
+    V = {}
+    # beach: slopes from under the water up to the village
+    sand = mat((0.62, 0.55, 0.42), 0.95)
+    mesh_obj('beach', [(-120, -4, -0.6), (120, -4, -0.6), (120, 8, 0.55), (-120, 8, 0.55),
+                       (-120, 120, 1.2), (120, 120, 1.2)], [(0, 1, 2, 3), (3, 2, 5, 4)], (0, 0, 0), material=sand)
+    random.seed(12)
+    walls = [(0.85, 0.55, 0.65), (0.45, 0.7, 0.85), (0.95, 0.8, 0.45), (0.6, 0.8, 0.55), (0.9, 0.6, 0.4), (0.8, 0.8, 0.85)]
+    win = mat(WARM, 0.4, emit=6.0)
+    dark_win = mat((0.05, 0.07, 0.1), 0.3)
+    for i, x in enumerate([-34, -25, -17, -9, 9, 17, 25, 33, -42, 41]):
+        yb = 12 + random.uniform(-1, 3) + (8 if abs(x) > 38 else 0)
+        w, d, h = random.uniform(5, 7), 5, random.uniform(3.2, 4.5)
+        r = empty('house%d' % i, (x, yb, 0.7))
+        box('hw%d' % i, (w, d, h), (0, 0, h / 2), walls[i % len(walls)], r, 0.05, rough=0.9)
+        box('hr%d' % i, (w + 0.5, d + 0.5, 0.25), (0, 0, h + 0.1), (0.3, 0.25, 0.22), r, 0.04)
+        for wx in (-w / 4, w / 4):
+            lit = random.random() > 0.35
+            box('hwin%d_%.1f' % (i, wx), (0.9, 0.08, 0.8), (wx, -d / 2 - 0.02, h * 0.55), (0, 0, 0), r, 0.01,
+                material=win if lit else dark_win)
+        box('hdoor%d' % i, (0.9, 0.08, 1.9), (0, -d / 2 - 0.02, 0.95), (0.25, 0.15, 0.1), r, 0.01)
+    leaf = mat((0.08, 0.3, 0.15), 0.7)
+    trunk = mat((0.35, 0.25, 0.18), 0.9)
+    for i, (x, y) in enumerate([(-6, 6), (6.5, 7), (-20, 9), (21, 8.5), (-30, 7), (13, 6)]):
+        r = empty('palm%d' % i, (x, y, 0.5))
+        for s in range(6):
+            cyl('pt%d_%d' % (i, s), 0.16 - s * 0.012, 0.9, (0.12 * s * s * 0.1, 0, 0.45 + s * 0.85), (0, 0, 0), r,
+                rot=(0, 0.04 * s, 0), verts=10, material=trunk)
+        top = Vector((0.12 * 25 * 0.1, 0, 5.3))
+        for k in range(7):
+            a = k * 2 * PI / 7
+            pts = [tuple(top + Vector((math.cos(a) * j * 0.55, math.sin(a) * j * 0.55, 0.25 * j - 0.12 * j * j))) for j in range(6)]
+            curve_obj('pf%d_%d' % (i, k), pts, 0.12, (0, 0, 0), r, material=leaf, taper=[0.6, 1, 1, 0.9, 0.6, 0.2])
+    V['pangas'] = [panga('panga0', (-7, 3.5, 0.25), 0.3), panga('panga1', (-12, 4.5, 0.3), -0.2, stripe=(0.85, 0.2, 0.2)),
+                   panga('panga2', (8.5, 4.2, 0.3), 0.15, stripe=(0.1, 0.6, 0.4))]
+    # village street lamps (warm)
+    for i, x in enumerate([-14, 4, 15]):
+        box('slp%d' % i, (0.12, 0.12, 3.5), (x, 9, 2.45), (0.08, 0.08, 0.09), None, 0.02)
+        box('slg%d' % i, (0.3, 0.3, 0.3), (x, 9, 4.3), (0, 0, 0), None, 0.02, material=mat(WARM, 0.3, emit=10.0))
+        point_light('slight%d' % i, (x, 8.8, 4.1), WARM, 160.0, 0.2)
+    # hills + cardones (silhouettes)
+    hill = mat((0.06, 0.08, 0.1), 0.95)
+    for i, (x, y, r, sz) in enumerate([(-60, 70, 45, 0.45), (0, 95, 60, 0.4), (70, 75, 50, 0.5), (130, 40, 60, 0.4), (-130, 50, 60, 0.4)]):
+        sphere('hill%d' % i, r, (x, y, -r * 0.15), (0, 0, 0), None, (1, 1, sz), material=hill)
+    cac = mat((0.07, 0.12, 0.1), 0.9)
+    random.seed(30)
+    for i in range(14):
+        x = random.uniform(-60, 60); y = random.uniform(30, 45)
+        h = random.uniform(3, 6)
+        r = empty('cardon%d' % i, (x, y, 1.0))
+        cyl('cdn%d' % i, 0.35, h, (0, 0, h / 2), (0, 0, 0), r, verts=10, material=cac)
+        for s in (-1, 1):
+            if random.random() > 0.3:
+                hh = random.uniform(1.2, 2.5)
+                cyl('cdna%d_%d' % (i, s), 0.25, 0.9, (s * 0.5, 0, h * 0.45), (0, 0, 0), r, rot=(0, s * PI / 2, 0), verts=8, material=cac)
+                cyl('cdnb%d_%d' % (i, s), 0.25, hh, (s * 0.9, 0, h * 0.45 + hh / 2), (0, 0, 0), r, verts=8, material=cac)
+    return V
+
+
+def build_sea_and_sky(moon_loc=(-40, -260, 95)):
+    S = {}
+    sea = box('sea', (600, 600, 0.02), (0, -250, -0.01), (0, 0, 0), None, 0, material=water_material())
+    sea.location = (0, -296, -0.01)
+    S['sea'] = sea
+    S['moon'] = sphere('moon', 14, moon_loc, (0.9, 0.95, 1.0), None, emit=6.0, rough=1.0, seg=32)
+    d = bpy.data.lights.new('moonlight', 'SUN')
+    d.energy = 0.55
+    d.color = (0.62, 0.78, 1.0)
+    d.angle = rad(2)
+    sun = bpy.data.objects.new('moonlight', d)
+    link(sun)
+    v = Vector((0, 0, 0)) - Vector(moon_loc)
+    sun.rotation_euler = v.to_track_quat('-Z', 'Y').to_euler()
+    S['sun'] = sun
+    return S
+
+
+def build_fog(region=((-40, 40), (-60, 12)), height=1.6, density=0.14):
+    """low homogeneous fog over the water (volume box)"""
+    m, nt = nodes_mat('fog')
+    for n in list(nt.nodes):
+        if n.type == 'BSDF_PRINCIPLED':
+            nt.nodes.remove(n)
+    out = nt.nodes['Material Output']
+    vs = nt.nodes.new('ShaderNodeVolumePrincipled')
+    vs.inputs['Color'].default_value = lrgb((0.7, 0.85, 0.95))
+    vs.inputs['Density'].default_value = density
+    vs.inputs['Emission Color'].default_value = lrgb((0.45, 0.62, 0.72))
+    vs.inputs['Emission Strength'].default_value = 0.012
+    # fade with height: density * (1 - z/height)
+    tc = nt.nodes.new('ShaderNodeTexCoord'); sep = nt.nodes.new('ShaderNodeSeparateXYZ')
+    mr = nt.nodes.new('ShaderNodeMapRange')
+    mr.inputs['From Min'].default_value = 0.0; mr.inputs['From Max'].default_value = 1.0
+    mr.inputs['To Min'].default_value = density; mr.inputs['To Max'].default_value = 0.0
+    nt.links.new(tc.outputs['Generated'], sep.inputs[0]); nt.links.new(sep.outputs['Z'], mr.inputs['Value'])
+    nt.links.new(mr.outputs['Result'], vs.inputs['Density'])
+    nt.links.new(vs.outputs[0], out.inputs['Volume'])
+    (x0, x1), (y0, y1) = region
+    o = box('fogbox', (x1 - x0, y1 - y0, height), ((x0 + x1) / 2, (y0 + y1) / 2, height / 2 - 0.05), (0, 0, 0), None, 0,
+            material=m)
+    return o
