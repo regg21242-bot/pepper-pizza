@@ -113,7 +113,11 @@ def lantern(name):
     return r
 
 
+FONT = '/tmp/claude-0/s/011755116558/scratchpad/fonts/Fredoka%5Bwdth,wght%5D.ttf'
+
+
 def buoy(name, letter, color, sign_color):
+    """floating buoy with a wide sign; `letter` is the full sign text (may contain a newline)"""
     r = empty(name)
     cyl(name + '_float', 0.55, 0.7, (0, 0, 0.2), color, r, verts=24, rough=0.5)
     cyl(name + '_band', 0.56, 0.18, (0, 0, 0.3), (0.95, 0.95, 0.95), r, verts=24)
@@ -122,29 +126,49 @@ def buoy(name, letter, color, sign_color):
         box(name + '_bar%d' % k, (0.05, 0.05, 1.2), (0.3 * math.cos(a), 0.3 * math.sin(a), 1.15), (0.2, 0.2, 0.22), r, 0.0)
     box(name + '_ring', (0.7, 0.7, 0.05), (0, 0, 1.72), (0.2, 0.2, 0.22), r, 0.01)
     sphere(name + '_lamp', 0.1, (0, 0, 1.85), (1.0, 0.85, 0.5), r, emit=10.0, seg=12)
-    # sign board facing -Y
-    box(name + '_sign', (0.95, 0.08, 0.95), (0, -0.36, 1.2), sign_color, r, 0.04)
-    box(name + '_signb', (1.05, 0.06, 1.05), (0, -0.33, 1.2), (0.95, 0.95, 0.95), r, 0.03)
-    text_obj(name + '_txt', letter, (0, -0.42, 1.2), 0.75, r, color=(1, 1, 1), emit=1.5)
+    # wide sign board facing -Y (two lines of text)
+    box(name + '_sign', (1.7, 0.08, 0.95), (0, -0.36, 1.3), sign_color, r, 0.04)
+    box(name + '_signb', (1.82, 0.06, 1.07), (0, -0.33, 1.3), (0.95, 0.95, 0.95), r, 0.03)
+    lines = letter.split('\n')
+    for i, ln in enumerate(lines):
+        zz = 1.3 + (0.2 if len(lines) > 1 else 0) - 0.4 * i
+        t = text_obj(name + '_txt%d' % i, ln, (0, -0.42, zz), 0.33, r, color=(1, 1, 1), emit=1.5)
+        try:
+            t.data.font = bpy.data.fonts.load(FONT, check_existing=True)
+        except Exception as ex:
+            print('font', ex)
     point_light(name + '_light', (0, -1.2, 1.4), (1.0, 0.85, 0.6), 40, 0.2, r)
     return r
 
 
 def footprints(n=12):
+    """wet footprints: clear glossy water films (no colour), slightly raised, catching the light"""
     wet = bpy.data.materials.new('wetprint')
     if wet.node_tree is None:
         wet.use_nodes = True
     b = wet.node_tree.nodes['Principled BSDF']
-    b.inputs['Base Color'].default_value = lrgb((0.05, 0.08, 0.08))
-    b.inputs['Roughness'].default_value = 0.05
-    b.inputs['Specular IOR Level'].default_value = 0.8
-    b.inputs['Emission Color'].default_value = lrgb((0.25, 0.95, 0.85))
-    b.inputs['Emission Strength'].default_value = 0.15
+    b.inputs['Base Color'].default_value = lrgb((0.9, 0.95, 1.0))
+    b.inputs['Roughness'].default_value = 0.02
+    b.inputs['Transmission Weight'].default_value = 1.0
+    b.inputs['IOR'].default_value = 1.33
+    b.inputs['Specular IOR Level'].default_value = 1.0
+    b.inputs['Coat Weight'].default_value = 1.0
+    b.inputs['Coat Roughness'].default_value = 0.0
+    b.inputs['Emission Strength'].default_value = 0.0
+    dark = bpy.data.materials.new('wetwood')       # wood darkened by the water under the film
+    if dark.node_tree is None:
+        dark.use_nodes = True
+    db = dark.node_tree.nodes['Principled BSDF']
+    db.inputs['Base Color'].default_value = lrgb((0.12, 0.08, 0.05))
+    db.inputs['Roughness'].default_value = 0.15
+    db.inputs['Alpha'].default_value = 0.55
     out = []
     for k in range(n):
         r = empty('fp%d' % k)
-        box('fp_sole%d' % k, (0.3, 0.46, 0.012), (0, 0, 0.006), (0, 0, 0), r, 0.005, material=wet)
-        box('fp_heel%d' % k, (0.26, 0.18, 0.012), (0, 0.34, 0.006), (0, 0, 0), r, 0.005, material=wet)
+        box('fp_wsole%d' % k, (0.3, 0.46, 0.002), (0, 0, 0.001), (0, 0, 0), r, 0.0, material=dark)
+        box('fp_wheel%d' % k, (0.26, 0.18, 0.002), (0, 0.34, 0.001), (0, 0, 0), r, 0.0, material=dark)
+        box('fp_sole%d' % k, (0.28, 0.44, 0.014), (0, 0, 0.008), (0, 0, 0), r, 0.006, material=wet)
+        box('fp_heel%d' % k, (0.24, 0.16, 0.014), (0, 0.34, 0.008), (0, 0, 0), r, 0.006, material=wet)
         for j in range(3):
             sphere('fp_drop%d_%d' % (k, j), 0.03, (0.2 * (j - 1), -0.32 - 0.05 * (j % 2), 0.008), (0, 0, 0), r, (1, 1, 0.25),
                    material=wet, seg=8)

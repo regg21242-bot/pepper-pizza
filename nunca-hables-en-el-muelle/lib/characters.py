@@ -234,6 +234,7 @@ def add_coral(B, level_obj):
             nt = c.node_tree
             bsdf = nt.nodes['Principled BSDF']
             base = tuple(bsdf.inputs['Base Color'].default_value)
+            base_src = bsdf.inputs['Base Color'].links[0].from_socket if bsdf.inputs['Base Color'].is_linked else None
             tc = nt.nodes.new('ShaderNodeTexCoord'); tc.object = level_obj
             sep = nt.nodes.new('ShaderNodeSeparateXYZ')
             nz = nt.nodes.new('ShaderNodeTexNoise'); nz.inputs['Scale'].default_value = 9.0
@@ -245,6 +246,8 @@ def add_coral(B, level_obj):
             lt = nt.nodes.new('ShaderNodeMath'); lt.operation = 'LESS_THAN'; lt.inputs[1].default_value = 0.0
             mix = nt.nodes.new('ShaderNodeMix'); mix.data_type = 'RGBA'
             mix.inputs[6].default_value = base
+            if base_src is not None:
+                nt.links.new(base_src, mix.inputs[6])
             # coral colour with darker pores
             cr = nt.nodes.new('ShaderNodeMix'); cr.data_type = 'RGBA'
             cr.inputs[6].default_value = lrgb(CORAL)
@@ -305,12 +308,49 @@ def coral_branches(B, n=14, seed=5):
 
 
 # ---------------------------------------------------------------- El Buzo (3 m)
+def oxidized_copper(name):
+    """old copper: noisy mix of bright copper, dark tarnish and green verdigris, with dents and pitting in the bump"""
+    m = bpy.data.materials.new(name)
+    if m.node_tree is None:
+        m.use_nodes = True
+    nt = m.node_tree
+    b = nt.nodes['Principled BSDF']
+    tc = nt.nodes.new('ShaderNodeTexCoord')
+    n1 = nt.nodes.new('ShaderNodeTexNoise'); n1.inputs['Scale'].default_value = 4.0; n1.inputs['Detail'].default_value = 10
+    n1.inputs['Roughness'].default_value = 0.65
+    nt.links.new(tc.outputs['Object'], n1.inputs['Vector'])
+    r = nt.nodes.new('ShaderNodeValToRGB')
+    e = r.color_ramp.elements
+    e[0].position = 0.38; e[0].color = lrgb((0.9, 0.5, 0.26))
+    e[1].position = 0.62; e[1].color = lrgb((0.24, 0.6, 0.5))
+    mid = e.new(0.5); mid.color = lrgb((0.42, 0.24, 0.13))
+    nt.links.new(n1.outputs['Fac'], r.inputs['Fac'])
+    nt.links.new(r.outputs['Color'], b.inputs['Base Color'])
+    met = nt.nodes.new('ShaderNodeMapRange'); met.inputs['From Min'].default_value = 0.45; met.inputs['From Max'].default_value = 0.6
+    met.inputs['To Min'].default_value = 0.9; met.inputs['To Max'].default_value = 0.05
+    nt.links.new(n1.outputs['Fac'], met.inputs['Value']); nt.links.new(met.outputs['Result'], b.inputs['Metallic'])
+    ro = nt.nodes.new('ShaderNodeMapRange'); ro.inputs['From Min'].default_value = 0.4; ro.inputs['From Max'].default_value = 0.62
+    ro.inputs['To Min'].default_value = 0.28; ro.inputs['To Max'].default_value = 0.75
+    nt.links.new(n1.outputs['Fac'], ro.inputs['Value']); nt.links.new(ro.outputs['Result'], b.inputs['Roughness'])
+    # dents: large voronoi cells; pitting: fine noise
+    vo = nt.nodes.new('ShaderNodeTexVoronoi'); vo.inputs['Scale'].default_value = 3.5
+    nt.links.new(tc.outputs['Object'], vo.inputs['Vector'])
+    n2 = nt.nodes.new('ShaderNodeTexNoise'); n2.inputs['Scale'].default_value = 60.0
+    nt.links.new(tc.outputs['Object'], n2.inputs['Vector'])
+    bm1 = nt.nodes.new('ShaderNodeBump'); bm1.inputs['Strength'].default_value = 0.35; bm1.inputs['Distance'].default_value = 0.05
+    nt.links.new(vo.outputs['Distance'], bm1.inputs['Height'])
+    bm2 = nt.nodes.new('ShaderNodeBump'); bm2.inputs['Strength'].default_value = 0.15
+    nt.links.new(n2.outputs['Fac'], bm2.inputs['Height']); nt.links.new(bm1.outputs['Normal'], bm2.inputs['Normal'])
+    nt.links.new(bm2.outputs['Normal'], b.inputs['Normal'])
+    return m
+
+
 class Buzo:
     COPPER = (0.85, 0.45, 0.22)
     CANVAS = (0.36, 0.38, 0.33)
 
     def __init__(self, p='buzo_'):
-        Cu = mat(self.COPPER, 0.32, metal=0.85)
+        Cu = oxidized_copper(p + 'cu_ox')
         Cu_dark = mat((0.45, 0.3, 0.18), 0.45, metal=0.7)
         patina = mat((0.25, 0.62, 0.52), 0.6, metal=0.2)
         canvas = mat(self.CANVAS, 0.85)
@@ -385,7 +425,39 @@ class Buzo:
         self.light = point_light(p + 'light', (0, -0.55, 0.36), (0.35, 1.0, 0.45), 40.0, 0.08, Hm)
         # air hose from the back of the helmet
         hose = [(0, 0.4, 0.45), (0.02, 0.58, 0.3), (0.08, 0.64, -0.1), (0.12, 0.62, -0.6), (0.1, 0.56, -1.05)]
-        curve_obj(p + 'hose', hose, 0.06, (0, 0, 0), Hm, material=mat((0.16, 0.14, 0.12), 0.7))
+        hose = [(0, 0.4, 0.45), (0.04, 0.6, 0.32), (0.12, 0.7, 0.05), (0.2, 0.74, -0.25)]
+        rubber = mat((0.16, 0.14, 0.12), 0.7)
+        curve_obj(p + 'hose', hose, 0.06, (0, 0, 0), Hm, material=rubber)
+        # broken, frayed end of the hose (dripping)
+        cyl(p + 'hose_end', 0.075, 0.08, (0.2, 0.74, -0.27), (0, 0, 0), Hm, material=Cu_dark, verts=16)
+        for k in range(6):
+            a = k * PI / 3
+            curve_obj(p + 'fray%d' % k, [(0.2 + 0.05 * math.cos(a), 0.74 + 0.05 * math.sin(a), -0.3),
+                                         (0.2 + 0.08 * math.cos(a + 0.4), 0.74 + 0.08 * math.sin(a + 0.4), -0.4)],
+                      0.012, (0, 0, 0), Hm, material=rubber)
+        self.hose_tip = (0.2, 0.74, -0.42)
+        # barnacles (small cones) clustered on helmet and breastplate, plus dents (handled in the copper bump)
+        barn = mat((0.82, 0.8, 0.72), 0.85)
+        barn_in = mat((0.1, 0.09, 0.08), 0.9)
+        random.seed(21)
+        for k in range(34):
+            if k < 18:
+                th = random.uniform(0, 2 * PI); ph = random.uniform(0.15, 1.2)
+                if math.sin(th) < -0.4 and ph > 0.5:      # keep the face window clear
+                    th += PI
+                n = Vector((math.cos(th) * math.sin(ph), math.sin(th) * math.sin(ph), math.cos(ph)))
+                pos = Vector((0, 0, 0.36)) + n * 0.45
+                host = Hm
+            else:
+                a = random.uniform(0, 2 * PI)
+                n = Vector((math.cos(a), math.sin(a) * 0.8, 0.35)).normalized()
+                pos = Vector((0.6 * math.cos(a), 0.4 * math.sin(a), 1.25))
+                host = C
+            r = random.uniform(0.025, 0.055)
+            q = n.to_track_quat('Z', 'Y').to_euler()
+            cyl(p + 'barn%d' % k, r, r * 1.1, tuple(pos), (0, 0, 0), host, rot=tuple(q), material=barn, verts=10, r2=r * 0.45)
+            cyl(p + 'barnh%d' % k, r * 0.35, r * 0.2, tuple(pos + n * r * 0.55), (0, 0, 0), host, rot=tuple(q),
+                material=barn_in, verts=8)
         # arms (shoulder -> elbow) with copper cuffs and big gloves
         self.arms = []
         for sx in (-1, 1):

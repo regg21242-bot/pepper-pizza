@@ -74,27 +74,83 @@ def water_material():
     # animate the waves with a driver on W
     fc = nz.inputs['W'].driver_add('default_value')
     fc.driver.expression = 'frame/45'
-    bump = nt.nodes.new('ShaderNodeBump'); bump.inputs['Strength'].default_value = 0.35
+    wv = nt.nodes.new('ShaderNodeTexWave'); wv.inputs['Scale'].default_value = 0.35; wv.inputs['Distortion'].default_value = 3.0
+    wv.inputs['Detail'].default_value = 2
+    fc2 = wv.inputs['Phase Offset'].driver_add('default_value'); fc2.driver.expression = 'frame/12'
+    nt.links.new(mp.outputs['Vector'], wv.inputs['Vector'])
+    bump0 = nt.nodes.new('ShaderNodeBump'); bump0.inputs['Strength'].default_value = 0.3; bump0.inputs['Distance'].default_value = 0.5
+    nt.links.new(wv.outputs['Fac'], bump0.inputs['Height'])
+    bump = nt.nodes.new('ShaderNodeBump'); bump.inputs['Strength'].default_value = 0.45
     nt.links.new(nz.outputs['Fac'], bump.inputs['Height'])
+    nt.links.new(bump0.outputs['Normal'], bump.inputs['Normal'])
     nt.links.new(bump.outputs['Normal'], b.inputs['Normal'])
     return m
 
 
 def wood_mat(tone):
+    """weathered plank wood: long grain along X, knots, grey weathering and grain bump (never reads black)"""
     m, nt = nodes_mat('wood%.2f' % tone)
     b = nt.nodes['Principled BSDF']
-    b.inputs['Roughness'].default_value = 0.85
+    b.inputs['Roughness'].default_value = 0.8
     tc = nt.nodes.new('ShaderNodeTexCoord')
-    wave = nt.nodes.new('ShaderNodeTexWave'); wave.inputs['Scale'].default_value = 3.0
-    wave.inputs['Distortion'].default_value = 6.0
-    nt.links.new(tc.outputs['Object'], wave.inputs['Vector'])
+    mp = nt.nodes.new('ShaderNodeMapping'); mp.inputs['Scale'].default_value = (0.25, 6.0, 6.0)
+    mp.inputs['Location'].default_value = (tone * 3.1, tone * 1.7, 0)
+    nt.links.new(tc.outputs['Object'], mp.inputs['Vector'])
+    nz = nt.nodes.new('ShaderNodeTexNoise'); nz.inputs['Scale'].default_value = 2.0; nz.inputs['Detail'].default_value = 6
+    nz.inputs['Distortion'].default_value = 1.5
+    nt.links.new(mp.outputs['Vector'], nz.inputs['Vector'])
+    wave = nt.nodes.new('ShaderNodeTexWave'); wave.wave_type = 'BANDS'; wave.bands_direction = 'Y'
+    wave.inputs['Scale'].default_value = 1.2; wave.inputs['Distortion'].default_value = 4.0
+    wave.inputs['Detail'].default_value = 3
+    nt.links.new(mp.outputs['Vector'], wave.inputs['Vector'])
+    grime = nt.nodes.new('ShaderNodeTexNoise'); grime.inputs['Scale'].default_value = 1.3; grime.inputs['Detail'].default_value = 4
+    nt.links.new(tc.outputs['Object'], grime.inputs['Vector'])
+    c = (0.5 * tone, 0.36 * tone, 0.24 * tone)
     mix = nt.nodes.new('ShaderNodeMix'); mix.data_type = 'RGBA'
-    c = (0.42 * tone, 0.32 * tone, 0.24 * tone)
     mix.inputs[6].default_value = lrgb(c)
-    mix.inputs[7].default_value = lrgb((c[0] * 0.65, c[1] * 0.65, c[2] * 0.7))
+    mix.inputs[7].default_value = lrgb((c[0] * 0.6, c[1] * 0.55, c[2] * 0.55))
     nt.links.new(wave.outputs['Fac'], mix.inputs[0])
-    nt.links.new(mix.outputs[2], b.inputs['Base Color'])
+    gr = nt.nodes.new('ShaderNodeMix'); gr.data_type = 'RGBA'
+    gr.inputs[7].default_value = lrgb((0.42 * tone, 0.4 * tone, 0.37 * tone))      # sun-bleached grey
+    gm = nt.nodes.new('ShaderNodeMapRange'); gm.inputs['From Min'].default_value = 0.45; gm.inputs['From Max'].default_value = 0.7
+    gm.inputs['To Max'].default_value = 0.6
+    nt.links.new(grime.outputs['Fac'], gm.inputs['Value']); nt.links.new(gm.outputs['Result'], gr.inputs[0])
+    nt.links.new(mix.outputs[2], gr.inputs[6])
+    nt.links.new(gr.outputs[2], b.inputs['Base Color'])
+    bump = nt.nodes.new('ShaderNodeBump'); bump.inputs['Strength'].default_value = 0.35
+    bump.inputs['Distance'].default_value = 0.02
+    nt.links.new(wave.outputs['Fac'], bump.inputs['Height'])
+    nt.links.new(bump.outputs['Normal'], b.inputs['Normal'])
     return m
+
+
+def puddle_mat():
+    m, nt = nodes_mat('puddle')
+    b = nt.nodes['Principled BSDF']
+    b.inputs['Base Color'].default_value = lrgb((0.02, 0.03, 0.035))
+    b.inputs['Roughness'].default_value = 0.02
+    b.inputs['Specular IOR Level'].default_value = 1.0
+    b.inputs['Coat Weight'].default_value = 1.0
+    b.inputs['Coat Roughness'].default_value = 0.0
+    tc = nt.nodes.new('ShaderNodeTexCoord')
+    nz = nt.nodes.new('ShaderNodeTexNoise'); nz.inputs['Scale'].default_value = 9.0; nz.noise_dimensions = '4D'
+    fc = nz.inputs['W'].driver_add('default_value'); fc.driver.expression = 'frame/30'
+    nt.links.new(tc.outputs['Object'], nz.inputs['Vector'])
+    bp = nt.nodes.new('ShaderNodeBump'); bp.inputs['Strength'].default_value = 0.05
+    nt.links.new(nz.outputs['Fac'], bp.inputs['Height']); nt.links.new(bp.outputs['Normal'], b.inputs['Normal'])
+    return m
+
+
+def blob(name, rx, ry, loc, material, parent=None, seed=0, n=18):
+    """irregular flat puddle shape"""
+    rnd = random.Random(seed)
+    v = [(0, 0, 0)]
+    for k in range(n):
+        a = 2 * PI * k / n
+        f = rnd.uniform(0.7, 1.15)
+        v.append((rx * f * math.cos(a), ry * f * math.sin(a), 0))
+    fa = [(0, 1 + k, 1 + (k + 1) % n) for k in range(n)]
+    return mesh_obj(name, v, fa, (0, 0, 0), parent, loc, material=material)
 
 
 def build_pier(lanterns=True):
@@ -113,6 +169,27 @@ def build_pier(lanterns=True):
         P['planks'].append(o)
         y -= 0.31
         k += 1
+    # nails: one merged mesh (two per plank over each stringer)
+    nv, nf = [], []
+    for o in P['planks']:
+        for sx in (-1.15, 1.15):
+            for dy in (-0.07, 0.07):
+                cx, cy, cz = sx + o.location.x * 0, o.location.y + dy, DECK_Z + 0.004
+                base = len(nv)
+                for a in range(6):
+                    t = a * PI / 3
+                    nv.append((cx + 0.016 * math.cos(t), cy + 0.016 * math.sin(t), cz))
+                nv.append((cx, cy, cz + 0.006))
+                nf += [(base + a, base + (a + 1) % 6, base + 6) for a in range(6)]
+    mesh_obj('nails', nv, nf, (0, 0, 0), root, material=mat((0.18, 0.16, 0.15), 0.35, metal=0.9))
+    # reflective rain puddles on the deck
+    pm = puddle_mat()
+    P['puddles'] = []
+    rnd = random.Random(12)
+    for k in range(16):
+        py = rnd.uniform(PIER_Y1 + 3, PIER_Y0 - 1)
+        P['puddles'].append(blob('puddle%d' % k, rnd.uniform(0.25, 0.6), rnd.uniform(0.15, 0.35),
+                                 (rnd.uniform(-1.0, 1.0), py, DECK_Z + 0.003), pm, root, seed=k))
     dark = wood_mat(0.55)
     for sx in (-1.15, 1.15):
         box('stringer%.1f' % sx, (0.2, PIER_Y0 - PIER_Y1, 0.3), (sx, (PIER_Y0 + PIER_Y1) / 2, DECK_Z - 0.22), (0, 0, 0), root, 0.02, material=dark)
@@ -147,6 +224,33 @@ def build_pier(lanterns=True):
                 0.015, rot=(tilt, 0, 0), material=woods[j % 4])
         j += 1
         yy -= 3.0
+    # ropes strung between the posts (sagging) + fishing nets draped on the railing
+    rope_m = mat((0.72, 0.6, 0.42), 0.95)
+    yy = PIER_Y0 - 0.2
+    j = 0
+    while yy - 3 > PIER_Y1:
+        for sx in (-1.6, 1.6):
+            for h, sag in ((0.82, 0.12), (0.45, 0.08)):
+                pts = [(sx, yy - 3 * u, DECK_Z + h - sag * math.sin(PI * u)) for u in (0, 0.25, 0.5, 0.75, 1.0)]
+                curve_obj('rope%d_%d_%d' % (j, sx > 0, int(h * 10)), pts, 0.022, (0, 0, 0), root, material=rope_m)
+        j += 1
+        yy -= 3.0
+    net_m = mat((0.25, 0.45, 0.4), 0.85)
+    for k, (sx, ny) in enumerate(((1.62, -4.0), (-1.62, -13.0), (1.62, -22.0), (-1.62, -28.5))):
+        nx, nz = 12, 6
+        verts = []
+        for i in range(nx + 1):
+            for jz in range(nz + 1):
+                u = i / nx
+                verts.append((sx + 0.04 * math.sin(i * 1.3 + jz), ny - 2.2 * u,
+                              DECK_Z + 0.85 - 0.95 * (jz / nz) - 0.18 * math.sin(PI * u) * (jz / nz)))
+        faces = [(i * (nz + 1) + jz, (i + 1) * (nz + 1) + jz, (i + 1) * (nz + 1) + jz + 1, i * (nz + 1) + jz + 1)
+                 for i in range(nx) for jz in range(nz)]
+        net = mesh_obj('net%d' % k, verts, faces, (0, 0, 0), root, material=net_m)
+        w = net.modifiers.new('wire', 'WIREFRAME'); w.thickness = 0.012
+        for c in range(3):
+            sphere('netfloat%d_%d' % (k, c), 0.07, (sx + 0.05, ny - 0.4 - 0.7 * c, DECK_Z + 0.86), (0.95, 0.5, 0.15), root,
+                   (1, 1, 0.8), seg=12)
     # lanterns (warm)
     P['lanterns'] = []
     if lanterns:
@@ -165,7 +269,7 @@ def build_pier(lanterns=True):
         box('bpost%.1f' % sx, (0.16, 0.16, 2.9), (sx, 0, 1.45), (0, 0, 0), bell_root, 0.02, material=dark)
     box('bbeam', (1.8, 0.2, 0.18), (0, 0, 2.85), (0, 0, 0), bell_root, 0.02, material=dark)
     box('broof', (2.1, 0.6, 0.08), (0, 0, 3.05), (0, 0, 0), bell_root, 0.02, material=dark, rot=(0, 0.08, 0))
-    bronze = mat((0.75, 0.55, 0.25), 0.3, metal=0.9)
+    bronze = mat((1.0, 0.72, 0.3), 0.22, metal=1.0)
     P['bell'] = empty('bell', (0, 0, 2.72), bell_root)
     cyl('bellbody', 0.36, 0.55, (0, 0, -0.33), (0, 0, 0), P['bell'], r2=0.18, material=bronze, verts=40, bevel=0.03)
     sphere('belltop', 0.18, (0, 0, -0.05), (0, 0, 0), P['bell'], (1, 1, 0.6), material=bronze)
@@ -173,6 +277,16 @@ def build_pier(lanterns=True):
     sphere('clapper', 0.07, (0, 0, -0.62), (0, 0, 0), P['bell'], material=mat((0.2, 0.2, 0.2), 0.4, metal=0.8))
     curve_obj('rope', [(0.0, 0, -0.62), (0.05, 0.0, -1.1), (0.02, 0.0, -1.6)], 0.025, (0.7, 0.6, 0.4), P['bell'], rough=0.9)
     P['bell_light'] = point_light('belllight', (0, BELL_Y - 0.6, DECK_Z + 2.9), (1.0, 0.75, 0.45), 12.0, 0.2)
+    sp = bpy.data.lights.new('bellspot', 'SPOT')
+    sp.energy = 160.0; sp.color = (1.0, 0.85, 0.6); sp.spot_size = rad(28); sp.spot_blend = 0.6; sp.shadow_soft_size = 0.3
+    spo = bpy.data.objects.new('bellspot', sp); link(spo)
+    spo.location = (1.6, BELL_Y - 2.6, DECK_Z + 4.2)
+    spo.rotation_euler = (Vector((0, BELL_Y, DECK_Z + 2.4)) - spo.location).to_track_quat('-Z', 'Y').to_euler()
+    P['bell_spot'] = spo
+    # warm environment reflection card for the bell (only seen in reflections)
+    card = box('bell_refl', (3.0, 0.05, 2.0), (0, BELL_Y - 3.0, DECK_Z + 3.0), (1.0, 0.8, 0.55), None, 0.0, emit=1.2)
+    for a in ('visible_camera', 'visible_diffuse', 'visible_shadow', 'visible_transmission', 'visible_volume_scatter'):
+        setattr(card, a, False)
     P['root'] = root
     return P
 
@@ -262,6 +376,7 @@ def build_sea_and_sky(moon_loc=(-40, -260, 95)):
     S['moon'] = empty('moon', moon_loc)                  # squash frame (radial lens correction)
     S['moon_face'] = sphere('moon_face', 14, (0, 0, 0), (0.9, 0.95, 1.0), S['moon'], emit=6.0, rough=1.0, seg=64)
     S['moon_face'].data.materials[0] = moon_material()
+    S['moon_face'].visible_glossy = False
     # soft halo around the moon (camera-facing glow shell)
     hm = bpy.data.materials.new('moon_halo')
     if hm.node_tree is None:

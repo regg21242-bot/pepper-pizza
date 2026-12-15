@@ -31,7 +31,8 @@ bpy.context.preferences.edit.keyframe_new_interpolation_type = 'LINEAR'
 SC = bpy.context.scene
 
 from lib.common import *            # noqa
-from lib import characters as CH
+from lib import characters as CH1
+from lib import characters2 as CH
 from lib import sets as SETS
 
 # ---------------------------------------------------------------- render settings
@@ -67,6 +68,16 @@ except Exception:
     pass
 SC.view_settings.exposure = 0.9
 SC.render.use_persistent_data = True
+if arg('--engine', 'cycles') == 'eevee':
+    SC.render.engine = 'BLENDER_EEVEE'
+    ee = SC.eevee
+    for k, v in (('taa_render_samples', int(arg('--samples', 64))), ('use_shadows', True), ('use_raytracing', True),
+                 ('shadow_ray_count', 2), ('shadow_step_count', 8), ('use_volumetric_shadows', True),
+                 ('volumetric_tile_size', '4'), ('use_gtao', True), ('fast_gi_method', 'GLOBAL_ILLUMINATION')):
+        try:
+            setattr(ee, k, v)
+        except Exception as ex:
+            print('eevee opt', k, ex)
 
 # ---------------------------------------------------------------- world + sets
 SETS.build_world(0.9)
@@ -95,7 +106,7 @@ NICOR = CH.build_nico('nicor_')          # reflection double (only visible in th
 CHELA = CH.build_chela()
 BETO = CH.build_beto()
 MARU = CH.build_maru()
-BZ = CH.Buzo()
+BZ = CH1.Buzo()
 BETO_LV = empty('beto_coral_level', (0, 0, -50))
 MARU_LV = empty('maru_coral_level', (0, 0, -50))
 CHAR_GLOW = 0.22      # a touch of self-illumination so the characters read brighter at night
@@ -154,8 +165,8 @@ from lib import props as PROPS
 INT = PROPS.build_interiors()
 TACO = INT['taco_hand']
 LANT = PROPS.lantern('lantern')
-BUOY_A = PROPS.buoy('buoyA', 'A', (0.95, 0.25, 0.15), (0.85, 0.15, 0.12))
-BUOY_B = PROPS.buoy('buoyB', 'B', (0.2, 0.5, 0.95), (0.12, 0.35, 0.85))
+BUOY_A = PROPS.buoy('buoyA', 'LE\nCONTESTO', (0.95, 0.25, 0.15), (0.85, 0.15, 0.12))
+BUOY_B = PROPS.buoy('buoyB', 'TOCO LA\nCAMPANA', (0.2, 0.5, 0.95), (0.12, 0.35, 0.85))
 FPRINTS = PROPS.footprints(14)
 PROPS_ANIM = [TACO, LANT, BUOY_A, BUOY_B] + FPRINTS
 for k, o in enumerate(PROPS_ANIM):
@@ -164,6 +175,9 @@ for k, o in enumerate(PROPS_ANIM):
 DBL_LIGHT = point_light('dbl_light', (0, 0, 0), (0.35, 1.0, 0.55), 0.0, 0.15)
 DBL_LIGHT.location = (0, 0, -250)
 PANGA = VIL['pangas'][0]
+from lib import env as ENV
+ENV.setup(SC, SEA, [o for o in bpy.data.objects if o.name.startswith('fog')])
+ENV.set_env('night')
 
 CHARS = [NICO, NICOR, CHELA, BETO, MARU]
 ANIM = [CAM, SEA['moon'], SEA['moon_face'], PIER['bell'], BETO_LV, MARU_LV, BOAT, DBL_LIGHT] + FISH + BZ.nodes() + PROPS_ANIM + BETO_BR + MARU_BR
