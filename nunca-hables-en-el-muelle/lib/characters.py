@@ -3,12 +3,34 @@
 Every character is built at the origin facing -Y. Use .pose(...) once per frame, then key the nodes()."""
 import bpy, math, random
 from mathutils import Vector
-from .common import (box, sphere, cyl, curve_obj, mesh_obj, empty, mat, lrgb, point_light, descendants,
+from .common import (box, sphere, cyl, curve_obj, mesh_obj, empty, mat, lrgb, point_light, descendants, link,
                      rad, PI, clamp)
 
 BLACK = (0.02, 0.02, 0.03)
 WHITE = (1, 1, 1)
 CORAL = (1.0, 0.45, 0.55)
+
+
+def avatar_head(name, color, parent):
+    """rounded cylinder head (vertical axis), the classic blocky-avatar head"""
+    import bmesh
+    me = bpy.data.meshes.new(name)
+    bm = bmesh.new()
+    bmesh.ops.create_cone(bm, cap_ends=True, cap_tris=False, segments=48, radius1=0.29, radius2=0.29, depth=0.56)
+    bm.to_mesh(me)
+    bm.free()
+    o = bpy.data.objects.new(name, me)
+    link(o, parent)
+    o.location = (0, 0, 0.29)
+    me.materials.append(mat(color, 0.32))
+    md = o.modifiers.new('bev', 'BEVEL')
+    md.width = 0.1
+    md.segments = 6
+    md.limit_method = 'ANGLE'
+    md.angle_limit = math.radians(40)
+    for p in me.polygons:
+        p.use_smooth = True
+    return o
 
 
 class Biped:
@@ -24,41 +46,43 @@ class Biped:
         Bd = self.body
         self.legN = empty(p + 'legN', (-0.225, 0, 0.92), Bd)
         self.legP = empty(p + 'legP', (0.225, 0, 0.92), Bd)
+        # blocky avatar style (R6-like): flush rectangular blocks, crisp small bevels, smooth plastic
+        PL = 0.32
         for lg in (self.legN, self.legP):
             if boots:
-                box(lg.name + 'm', (0.42, 0.42, 0.56), (0, 0, -0.29), pants, lg, 0.05)
-                box(lg.name + 'b', (0.46, 0.5, 0.38), (0, -0.02, -0.73), boots, lg, 0.06, rough=0.3)
+                box(lg.name + 'm', (0.44, 0.44, 0.58), (0, 0, -0.29), pants, lg, 0.018, rough=PL)
+                box(lg.name + 'b', (0.44, 0.44, 0.34), (0, 0, -0.75), boots, lg, 0.018, rough=0.28)
             else:
-                box(lg.name + 'm', (0.43, 0.43, 0.9), (0, 0, -0.46), pants, lg, 0.06)
-        self.torso = box(p + 'torso', (0.9, 0.45, 0.9), (0, 0, 1.36), shirt, Bd, 0.07)
+                box(lg.name + 'm', (0.44, 0.44, 0.92), (0, 0, -0.46), pants, lg, 0.018, rough=PL)
+        self.torso = box(p + 'torso', (0.9, 0.45, 0.9), (0, 0, 1.36), shirt, Bd, 0.022, rough=PL)
         self.armN = empty(p + 'armN', (-0.67, 0, 1.70), Bd)
         self.armP = empty(p + 'armP', (0.67, 0, 1.70), Bd)
         for a in (self.armN, self.armP):
-            box(a.name + 'm', (0.42, 0.42, 0.66), (0, 0, -0.25), sleeve, a, 0.07)
-            box(a.name + 'h', (0.34, 0.34, 0.22), (0, 0, -0.69), skin, a, 0.07)
+            box(a.name + 'm', (0.44, 0.44, 0.68), (0, 0, -0.23), sleeve, a, 0.018, rough=PL)
+            box(a.name + 'h', (0.44, 0.44, 0.22), (0, 0, -0.68), skin, a, 0.018, rough=PL)
         self.head = empty(p + 'head', (0, 0, 1.81), Bd)
         H = self.head
-        self.headm = box(p + 'headm', (0.62, 0.56, 0.56), (0, 0, 0.29), skin, H, 0.16)
+        self.headm = avatar_head(p + 'headm', skin, H)
         # face (front is -Y)
-        self.eyes = empty(p + 'eyes', (0, -0.27, 0.33), H)
-        for sx in (-0.13, 0.13):
-            sphere(p + 'eye%.2f' % sx, 1, (sx, 0, 0), BLACK, self.eyes, (0.055, 0.03, 0.08), rough=0.15)
-            sphere(p + 'hl%.2f' % sx, 0.02, (sx + 0.018, -0.026, 0.03), WHITE, self.eyes, rough=0.2, emit=0.6)
+        # flat "decal" face: two black ovals, thin brows, simple mouth lines (no 3D bulges)
+        self.eyes = empty(p + 'eyes', (0, -0.262, 0.34), H)
+        for sx in (-0.1, 0.1):
+            sphere(p + 'eye%.2f' % sx, 1, (sx, 0, 0), BLACK, self.eyes, (0.036, 0.012, 0.064), rough=0.3)
         self.brows = []
-        for sx in (-0.13, 0.13):
-            b = empty(p + 'brow%.2f' % sx, (sx, -0.285, 0.45), H)
-            box(b.name + 'm', (0.14, 0.025, 0.035), (0, 0, 0), (0.12, 0.08, 0.06), b, 0.01)
+        for sx in (-0.105, 0.105):
+            b = empty(p + 'brow%.2f' % sx, (sx, -0.262, 0.45), H)
+            box(b.name + 'm', (0.09, 0.012, 0.024), (0, 0, 0), BLACK, b, 0.004)
             self.brows.append(b)
         self.mouths = {}
         pts = [(0.1 * math.cos(a), 0, 0.1 * math.sin(a)) for a in [rad(d) for d in range(205, 336, 10)]]
-        self.mouths['smile'] = curve_obj(p + 'smile', pts, 0.018, BLACK, H, (0, -0.285, 0.22))
-        self.mouths['closed'] = box(p + 'mclosed', (0.13, 0.02, 0.025), (0, -0.282, 0.16), BLACK, H, 0.01)
-        op = empty(p + 'mopen', (0, -0.275, 0.15), H)
-        sphere(p + 'mo', 1, (0, 0, 0), (0.35, 0.04, 0.08), op, (0.085, 0.02, 0.065))
-        sphere(p + 'mt', 1, (0, -0.012, -0.03), (1, 0.45, 0.55), op, (0.05, 0.015, 0.025))
+        self.mouths['smile'] = curve_obj(p + 'smile', [(x * 0.85, y, z) for x, y, z in pts], 0.012, BLACK, H, (0, -0.282, 0.22))
+        self.mouths['closed'] = box(p + 'mclosed', (0.11, 0.012, 0.02), (0, -0.284, 0.17), BLACK, H, 0.004)
+        op = empty(p + 'mopen', (0, -0.282, 0.16), H)
+        sphere(p + 'mo', 1, (0, 0, 0), (0.25, 0.03, 0.06), op, (0.075, 0.01, 0.055))
+        sphere(p + 'mt', 1, (0, -0.004, -0.025), (1, 0.45, 0.55), op, (0.045, 0.01, 0.02))
         self.mouths['open'] = op
-        oo = empty(p + 'mo_o', (0, -0.275, 0.15), H)
-        sphere(p + 'moo', 1, (0, 0, 0), (0.3, 0.03, 0.06), oo, (0.045, 0.02, 0.05))
+        oo = empty(p + 'mo_o', (0, -0.282, 0.16), H)
+        sphere(p + 'moo', 1, (0, 0, 0), (0.2, 0.02, 0.04), oo, (0.04, 0.01, 0.048))
         self.mouths['o'] = oo
         self.extra = []          # extra animated nodes (accessories)
         R.scale = (scale, scale, scale)
@@ -85,7 +109,7 @@ class Biped:
         self.brows[0].rotation_euler = (0, rad(-18) * brows, 0)
         self.brows[1].rotation_euler = (0, rad(18) * brows, 0)
         for b in self.brows:
-            b.location.z = 0.45 + 0.025 * abs(brows)
+            b.location.z = 0.45 + 0.02 * abs(brows)
 
     def hide(self):
         self.root.location = (0, 0, -300)
@@ -168,7 +192,7 @@ def build_chela():
         box('chela_strip%d' % sx, (0.3, 0.09, 0.06), (sx * 0.27, -0.26, 1.2), (0.85, 0.85, 0.8), Bd, 0.02, emit=0.3)
     # small wrinkles / kind eyes: lighter cheeks
     for sx in (-0.2, 0.2):
-        sphere('chela_ck%.1f' % sx, 1, (sx, -0.27, 0.2), (0.85, 0.5, 0.42), H, (0.05, 0.012, 0.03))
+        sphere('chela_ck%.1f' % sx, 1, (sx * 0.8, -0.232, 0.22), (0.85, 0.5, 0.42), H, (0.045, 0.01, 0.028))
     return B
 
 

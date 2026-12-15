@@ -101,6 +101,8 @@ CH.add_coral(BETO, BETO_LV)
 CH.add_coral(MARU, MARU_LV)
 BETO_BR = CH.coral_branches(BETO, 16, 5)
 MARU_BR = CH.coral_branches(MARU, 16, 8)
+for _g in BETO_BR + MARU_BR:
+    _g.scale = (0.001, 0.001, 0.001)
 for o in NICOR.meshes():
     o.visible_camera = False
     o.visible_shadow = False
@@ -118,8 +120,24 @@ for k, col in enumerate([(1.0, 0.55, 0.1), (0.3, 0.75, 1.0), (1.0, 0.85, 0.2), (
         sphere('fishe%d%d' % (k, sx), 0.015, (sx * 0.05, -0.07, 0.02), (0.02, 0.02, 0.02), f, seg=8)
     FISH.append(f)
 
+# ---------------------------------------------------------------- props (interiors, lantern, buoys, footprints)
+from lib import props as PROPS
+INT = PROPS.build_interiors()
+TACO = INT['taco_hand']
+LANT = PROPS.lantern('lantern')
+BUOY_A = PROPS.buoy('buoyA', 'A', (0.95, 0.25, 0.15), (0.85, 0.15, 0.12))
+BUOY_B = PROPS.buoy('buoyB', 'B', (0.2, 0.5, 0.95), (0.12, 0.35, 0.85))
+FPRINTS = PROPS.footprints(14)
+PROPS_ANIM = [TACO, LANT, BUOY_A, BUOY_B] + FPRINTS
+for k, o in enumerate(PROPS_ANIM):
+    o.location = (k * 3.0, 0, -250)
+# green light that follows the "double" (Nico's echo) in scene 8
+DBL_LIGHT = point_light('dbl_light', (0, 0, 0), (0.35, 1.0, 0.55), 0.0, 0.15)
+DBL_LIGHT.location = (0, 0, -250)
+PANGA = VIL['pangas'][0]
+
 CHARS = [NICO, NICOR, CHELA, BETO, MARU]
-ANIM = [CAM, SEA['moon'], SEA['moon_face'], PIER['bell'], BETO_LV, MARU_LV, BOAT] + FISH + BZ.nodes()
+ANIM = [CAM, SEA['moon'], SEA['moon_face'], PIER['bell'], BETO_LV, MARU_LV, BOAT, DBL_LIGHT] + FISH + BZ.nodes() + PROPS_ANIM + BETO_BR + MARU_BR
 for c in CHARS:
     ANIM += c.nodes()
 seen = set()
@@ -127,7 +145,8 @@ ANIM = [o for o in ANIM if not (o.name in seen or seen.add(o.name))]
 CAM.data.dof.use_dof = True
 CAM.data.dof.aperture_fstop = 64.0
 CAM.data.dof.focus_distance = 10.0
-EXTRA_PROPS = [(CAM.data, 'lens'), (BZ.light.data, 'energy'), (CAM.data, 'dof.focus_distance'), (CAM.data, 'dof.aperture_fstop')]
+EXTRA_PROPS = [(CAM.data, 'lens'), (BZ.light.data, 'energy'), (CAM.data, 'dof.focus_distance'), (CAM.data, 'dof.aperture_fstop'),
+               (DBL_LIGHT.data, 'energy')]
 
 DEFAULTS = {o.name: (tuple(o.location), tuple(o.rotation_euler), tuple(o.scale)) for o in ANIM}
 def pget(d, a):
@@ -400,6 +419,469 @@ def S_7b(t, D, T):
     focus_on_nico(1.2)
 
 
+# ===== SCENE 3 (17.84 - 25.41): Maru's memory - the sea says her name, she answers, coral
+MARU_X, MARU_STOP = 0.1, -14.3
+
+
+def maru_base(T, y, rotz=0.0, head=(0, 0, 0), mouth='closed', brows=0.4, walk=False, blink=None):
+    w = walk_pose(T, 0.7, 0.35) if walk else {}
+    kw = dict(armN=(rad(-10), rad(-12), 0), armP=(rad(-10), rad(12), 0))
+    if walk:
+        kw = dict(armN=w['armN'], armP=w['armP'], legN=w['legN'], legP=w['legP'], body_loc=w['body_loc'])
+    MARU.pose(loc=(MARU_X, y, DZ), rotz=rotz, mouth=mouth, brows=brows, head=head,
+              blink=blink_at(T % 2.9, [1.1]) if blink is None else blink, **kw)
+
+
+def S_3a(t, D, T):
+    y = MARU_STOP + 1.9 - 0.5 * t * 1.0
+    y = max(y, MARU_STOP)
+    maru_base(T, y, walk=True, brows=0.6)
+    set_cam(push(t, D, (1.25, y - 3.3, DZ + 0.45), (1.1, y - 2.8, DZ + 0.5)), (MARU_X, y, DZ + 0.75), 30)
+    moon_at(rad(-13), rad(14))
+
+
+def S_3b(t, D, T):
+    y = MARU_STOP
+    k = ease(clamp((T - 20.9) / 0.9))           # "el mar dijo su nombre" -> she turns toward the water (+X)
+    maru_base(T, y, rotz=rad(25) * k, head=(rad(4), 0, rad(45) * k), brows=0.4 + 0.6 * k)
+    hy = DZ + 1.26
+    set_cam(push(t, D, (2.7, y - 1.9, hy - 0.1), (2.35, y - 1.6, hy - 0.05)), (MARU_X, y, hy - 0.15), 34)
+    moon_at(rad(15), rad(12))
+
+
+def S_3c(t, D, T):
+    y = MARU_STOP
+    m = talk(T, 9) if 22.38 < T < 23.25 else ('o' if T >= 23.25 else 'closed')
+    maru_base(T, y, rotz=rad(55), head=(rad(-4), 0, rad(15)), mouth=m, brows=0.2)
+    hy = DZ + 1.26
+    set_cam(push(t, D, (1.75, y - 0.95, hy + 0.02), (1.5, y - 0.8, hy + 0.02)), (MARU_X, y, hy), 42)
+    moon_at(rad(-15), rad(9))
+    focus_on(MARU, 2.0)
+
+
+def S_3d(t, D, T):
+    y = MARU_STOP
+    maru_base(T, y, rotz=rad(55), head=(rad(-4), 0, rad(15)), mouth='o', brows=1.0, blink=0.0)
+    lv = DZ - 0.1 + 1.55 * ease(t / D)
+    MARU_LV.location = (0, 0, lv)
+    coral_branches_update(MARU_BR, lv)
+    set_cam(push(t, D, (1.25, y - 2.3, DZ + 0.25), (1.1, y - 1.95, DZ + 0.35)), (MARU_X, y, DZ + 0.7), 27, t=T, shake_amp=0.003)
+    moon_at(rad(15), rad(16))
+
+
+def focus_on(ch, fstop):
+    upd()
+    CAM.data.dof.focus_distance = (CAM.matrix_world.translation - ch.head.matrix_world.translation).length
+    CAM.data.dof.aperture_fstop = fstop
+
+
+# ===== SCENE 4 (25.41 - 34.77): "me toca a mi" - Nico talks while eating, asleep, to a blackboard
+def S_4a(t, D, T):
+    ny = 0.9
+    NICO.pose(loc=(0.15, ny, DZ), rotz=0.0, mouth='closed', brows=0.9, head=(rad(-3), 0, rad(6) * math.sin(T * 0.8)),
+              blink=blink_at(T % 2.6, [1.2]), armN=(rad(-6), rad(-10), 0), armP=(rad(-6), rad(10), 0),
+              body=(0, 0.01 * math.sin(T * 2.0), 0))
+    hy = DZ + 1.25
+    set_cam(push(t, D, (0.85, ny - 2.6, DZ + 0.55), (0.75, ny - 2.15, DZ + 0.62)), (0.15, ny, hy - 0.15), 30)
+    moon_at(rad(14), rad(20))
+    focus_on(NICO, 2.8)
+
+
+def S_4b(t, D, T):
+    K = PROPS.KITCHEN
+    m = talk(T, 10) if 27.7 < T < 29.4 else 'smile'
+    bite = 0.5 + 0.5 * math.sin(T * 3.0)
+    NICO.pose(loc=(K.x + 0.1, K.y + 1.25, K.z + 0.02), rotz=0.0, mouth=m, brows=-0.1, head=(rad(4), 0, rad(-8)),
+              blink=blink_at(T % 2.4, [0.8]), legN=(rad(-90), 0, 0), legP=(rad(-90), 0, 0),
+              armN=(rad(-60), rad(-18), 0), armP=(rad(-112 - 6 * bite), rad(24), 0))
+    upd()
+    TACO.location = NICO.hand('P')
+    TACO.rotation_euler = (0, rad(-20), rad(70))
+    set_cam(push(t, D, K + Vector((0.55, -1.6, 1.2)), K + Vector((0.45, -1.3, 1.2))), K + Vector((0.08, 1.2, 1.08)), 32)
+    focus_on(NICO, 2.4)
+
+
+def S_4c(t, D, T):
+    B = PROPS.BEDROOM
+    NICO.pose(loc=(B.x, B.y + 0.42, B.z + 0.86), rotz=0.0, body=(rad(-90), 0, 0), mouth=talk(T, 8, 1.0),
+              brows=-0.15, blink=1.0, head=(rad(-6), 0, rad(-12)),
+              armN=(rad(-12), rad(-6), 0), armP=(rad(-12), rad(6), 0))
+    set_cam(push(t, D, B + Vector((0.55, 0.45, 1.75)), B + Vector((0.45, 0.65, 1.62))), B + Vector((0.0, 1.68, 0.92)), 30)
+    focus_on(NICO, 2.4)
+
+
+def S_4d(t, D, T):
+    C = PROPS.CLASS
+    m = talk(T, 10) if T < 32.75 else 'smile'
+    gest = math.sin(T * 5)
+    NICO.pose(loc=(C.x + 0.0, C.y + 1.25, C.z), rotz=rad(140), mouth=m, brows=-0.2, head=(rad(-14), 0, rad(-6)),
+              blink=blink_at(T % 2.2, [0.6]), armN=(rad(-20), rad(-8), 0), armP=(rad(-70 - 15 * gest), rad(25), 0))
+    set_cam(push(t, D, C + Vector((1.75, -0.55, 1.1)), C + Vector((1.5, -0.35, 1.12))), C + Vector((0.3, 1.55, 1.3)), 26)
+
+
+def S_4e(t, D, T):
+    C = PROPS.CLASS
+    k = ease(clamp((t - 0.35) / 0.5))   # caught: turns to us with a guilty smile
+    NICO.pose(loc=(C.x + 0.0, C.y + 1.25, C.z), rotz=rad(150 - 120 * k), mouth='smile' if k > 0.5 else talk(T, 10),
+              brows=0.5 * k, head=(rad(-14 + 14 * k), 0, rad(-6)),
+              blink=blink_at(T % 2.2, [1.3]), armN=(rad(-8), rad(-8), 0), armP=(rad(-30 * (1 - k)), rad(10), 0))
+    hy = C.z + 1.3
+    set_cam(push(t, D, C + Vector((0.25, -0.75, 1.18)), C + Vector((0.2, -0.45, 1.2))), C + Vector((0.05, 1.25, 1.2)), 30)
+    focus_on(NICO, 2.0)
+
+
+# ===== SCENE 5 (34.77 - 45.60): Abuela Chela teaches him signs in her boat (beached panga + lantern)
+def PL(x, y, z):
+    return PANGA.matrix_world @ Vector((x, y, z))
+
+
+PROT = 0.3      # panga rotation
+
+
+SIGNS = [((-75, -25), (-75, 25)), ((-100, -10), (-55, 30)), ((-60, -35), (-95, 10)), ((-85, 5), (-85, -5)),
+         ((-110, -30), (-70, 30))]
+
+
+def sign_arms(T, rate=1.6, seed=0):
+    i = int(T * rate + seed) % len(SIGNS)
+    j = (i + 1) % len(SIGNS)
+    u = ease(clamp(((T * rate + seed) % 1.0) * 2.5))
+    (a1, b1), (a2, b2) = SIGNS[i], SIGNS[j]
+    n = (mixv(a1, a2, u)); p = (mixv(b1, b2, u))
+    return dict(armN=(rad(n[0]), rad(n[1]), 0), armP=(rad(p[0]), rad(p[1]), 0))
+
+
+def boat_cast(T, chela_mouth='closed', chela_signs=False, nico_signs=False, nico_mouth='closed', nico_brows=0.6,
+              chela_head=(0, 0, 0), nico_head=(rad(-6), 0, 0)):
+    seated = dict(legN=(rad(-62), rad(-4), 0), legP=(rad(-62), rad(4), 0))
+    ca = sign_arms(T) if chela_signs else dict(armN=(rad(-35), rad(-15), 0), armP=(rad(-35), rad(15), 0))
+    CHELA.pose(loc=tuple(PL(0.0, 0.8, 0.09)), rotz=PROT, mouth=chela_mouth, brows=0.15, head=chela_head,
+               blink=blink_at(T % 3.3, [1.6]), **seated, **ca)
+    na = sign_arms(T - 0.35) if nico_signs else dict(armN=(rad(-30), rad(-12), 0), armP=(rad(-30), rad(12), 0))
+    NICO.pose(loc=tuple(PL(0.0, -0.8, 0.14)), rotz=PROT + PI, mouth=nico_mouth, brows=nico_brows, head=nico_head,
+              blink=blink_at(T % 2.5, [0.7]), **seated, **na)
+    LANT.location = PL(-0.72, 0.8, 0.61)
+    LANT.rotation_euler = (0, 0, PROT)
+
+
+def S_5a(t, D, T):
+    boat_cast(T, chela_head=(rad(6), 0, 0))
+    set_cam(push(t, D, PL(3.6, -3.2, 2.6), PL(3.2, -2.8, 2.45)), PL(0.0, 0.1, 1.0), 28)
+    moon_at(rad(-14), rad(22))
+
+
+def S_5b(t, D, T):
+    boat_cast(T, chela_mouth=talk(T, 8) if 38.1 < T < 38.9 else 'closed', chela_head=(rad(8), 0, 0),
+              nico_head=(rad(-10), 0, rad(5)))
+    set_cam(push(t, D, PL(-0.85, 1.55, 1.5), PL(-0.78, 1.38, 1.48)), PL(0.0, -0.8, 1.25), 30)
+    moon_at(rad(15), rad(15))
+    focus_on(NICO, 2.0)
+
+
+def S_5c(t, D, T):
+    boat_cast(T, chela_mouth=talk(T, 8), chela_head=(rad(8), 0, rad(-4) * math.sin(T)))
+    set_cam(push(t, D, PL(0.5, -0.6, 1.55), PL(0.42, -0.42, 1.55)), PL(0.0, 0.8, 1.52), 32)
+    moon_at(rad(-14), rad(15))
+    focus_on(CHELA, 2.0)
+
+
+def S_5d(t, D, T):
+    boat_cast(T, chela_mouth=talk(T, 8) if T < 42.2 else 'smile', chela_head=(rad(10), 0, 0), nico_brows=1.0,
+              nico_mouth='o' if 41.0 < T < 41.8 else 'closed')
+    set_cam(push(t, D, PL(0.95, 0.35, 1.4), PL(0.82, 0.2, 1.38)), PL(0.0, -0.8, 1.25), 32)
+    moon_at(rad(15), rad(18))
+
+
+def S_5e(t, D, T):
+    boat_cast(T, chela_signs=True, nico_signs=T > 43.9, chela_head=(rad(12), 0, 0), nico_head=(rad(8), 0, 0),
+              nico_brows=0.3)
+    set_cam(push(t, D, PL(0.55, -2.0, 1.95), PL(0.48, -1.75, 1.85)), PL(0.0, 0.55, 1.15), 28)
+    moon_at(rad(-14), rad(18))
+
+
+# ===== SCENE 6 (45.60 - 57.83): the walk - planks, wet footprints beside him, hands signing
+NX = 0.3
+GX = -0.45          # the invisible walker's footprints, on Nico's right
+STRIDE = 0.85
+
+
+def nico_walk6(T, y0, speed=0.55, signs=False, brows=0.8, head=(0, 0, 0)):
+    y = y0 - speed * (T)
+    w = walk_pose(T, 0.75, 0.4)
+    kw = dict(legN=w['legN'], legP=w['legP'], body_loc=w['body_loc'], armN=w['armN'], armP=w['armP'])
+    if signs:
+        kw.update(sign_arms(T, 1.8))
+    NICO.pose(loc=(NX, y, DZ), rotz=0.0, mouth='closed', brows=brows, head=head, blink=blink_at(T % 2.3, [0.9]), **kw)
+    return y
+
+
+def prints_follow(gy, start_y):
+    """wet prints of the invisible walker: every stride between start_y and the walker's current y"""
+    j0 = math.floor(start_y / STRIDE)
+    for k, fp in enumerate(FPRINTS):
+        py = (j0 - k) * STRIDE
+        side = 0.13 if k % 2 else -0.13
+        if py > start_y or py < gy:
+            fp.location = (k * 3.0, 0, -250)
+            continue
+        age = clamp((py - gy) / 0.35)
+        s = 0.3 + 0.7 * ease(age)
+        fp.location = (GX + side, py, DZ + 0.003)
+        fp.rotation_euler = (0, 0, rad(3 * side))
+        fp.scale = (s, s, 1)
+
+
+def S_6a(t, D, T):
+    y = nico_walk6(t, 1.6, brows=0.9)
+    set_cam(push(t, D, (0.75, 4.3, DZ + 0.75), (0.7, 3.9, DZ + 0.72)), (0.2, -10.0, DZ + 0.9), 30)
+    moon_at(rad(14), rad(16))
+
+
+def S_6b(t, D, T):
+    y = nico_walk6(t, -5.0)
+    set_cam(push(t, D, (1.05, y - 1.0, DZ + 0.2), (1.0, y - 0.85, DZ + 0.18)), (NX, y + 0.05, DZ + 0.16), 26,
+            t=T, shake_amp=0.002)
+    CAM.location.y = y - 0.9 + 0.1 * t / D
+    moon_at(rad(-14), rad(18))
+
+
+def S_6c(t, D, T):
+    y = nico_walk6(t, -8.6, speed=0.5, brows=1.0, head=(rad(10), 0, rad(-22) * ease(clamp((T - 50.6) / 0.6))))
+    prints_follow(y - 0.05, -7.6)
+    set_cam(push(t, D, (-0.25, y - 3.4, DZ + 0.35), (-0.2, y - 3.0, DZ + 0.38)), (-0.05, y - 0.6, DZ + 0.4), 26)
+    moon_at(rad(14), rad(20))
+
+
+def S_6d(t, D, T):
+    y = nico_walk6(t, -12.2, speed=0.45, signs=True, brows=1.0)
+    prints_follow(y - 0.05, -9.0)
+    hy = DZ + 1.0
+    set_cam(push(t, D, (0.95, y - 2.6, DZ + 0.6), (0.85, y - 2.2, DZ + 0.65)), (0.0, y, hy - 0.25), 30)
+    moon_at(rad(-15), rad(16))
+    focus_on(NICO, 3.0)
+
+
+def S_6e(t, D, T):
+    y = nico_walk6(t, -15.0, speed=0.3, signs=True, brows=1.0, head=(rad(-4), 0, 0))
+    prints_follow(y - 0.05, -10.0)
+    hy = DZ + 1.25
+    set_cam(push(t, D, (NX + 0.45, y - 1.45, hy - 0.08), (NX + 0.38, y - 1.2, hy - 0.06)), (NX, y, hy - 0.12), 34,
+            t=T, shake_amp=0.002)
+    moon_at(rad(15), rad(10))
+    focus_on(NICO, 1.8)
+
+
+def S_6f(t, D, T):
+    y = nico_walk6(t, -19.6, speed=0.5, signs=True)
+    prints_follow(y - 0.05, -13.0)
+    # a faint green glow far ahead in the fog
+    BZ.pose(loc=(-0.3, -31.0, -4.2), glow=1.2)
+    BZ.light.data.energy = 60
+    set_cam(push(t, D, (1.1, y + 5.2, DZ + 2.6), (1.0, y + 4.5, DZ + 2.4)), (0.0, y - 6.0, DZ + 0.3), 28)
+    moon_at(rad(-13), rad(14))
+
+
+# ===== SCENE 7 (cont.): the reflection talks, Nico keeps his mouth shut
+GLASS_M = BZ.glass.active_material
+GB = GLASS_M.node_tree.nodes['Principled BSDF']
+GLASS_KEYS = ['Metallic', 'Roughness', 'Transmission Weight', 'Base Color', 'Coat Weight']
+GLASS_ORIG = {}
+for _k in GLASS_KEYS:
+    try:
+        v = GB.inputs[_k].default_value
+        GLASS_ORIG[_k] = tuple(v) if hasattr(v, '__len__') else v
+    except KeyError:
+        pass
+
+
+def mirror_glass(on):
+    if on:
+        vals = {'Metallic': 1.0, 'Roughness': 0.03, 'Transmission Weight': 0.0, 'Base Color': (0.42, 0.75, 0.6, 1.0),
+                'Coat Weight': 0.0}
+        for k, v in vals.items():
+            if k in GLASS_ORIG:
+                GB.inputs[k].default_value = v
+    else:
+        for k, v in GLASS_ORIG.items():
+            GB.inputs[k].default_value = v
+    for o in NICO.meshes():
+        o.visible_glossy = not on
+        o.visible_shadow = not on
+
+
+def S_7c(t, D, T):
+    nico7(T)
+    NICOR.pose(loc=(N7[0], N7[1], DZ), rotz=rad(180), mouth=talk(T, 9) if 61.4 < T < 63.5 else 'smile', brows=-0.3,
+               head=(rad(-20), 0, 0), body=(0, 0, 0), blink=0.0,
+               armN=(rad(-30), rad(-22), 0), armP=(rad(-30), rad(22), 0))
+    buzo7(1.0, T, rad(20))
+    upd()
+    gm = BZ.glass.matrix_world
+    g = gm.translation.copy()
+    n = (gm.to_3x3() @ Vector((0, 0, 1))).normalized()
+    if n.dot(Vector((0, -1, 0))) < 0:
+        n = -n
+    h = NICO.head.matrix_world @ Vector((0, -0.17, 0.3))      # Nico's face
+    fr = h - 2 * (h - g).dot(n) * n                           # his mirror image
+    dirc = (g - fr).normalized()
+    c0 = g + dirc * 0.8
+    set_cam(push(t, D, c0, g + dirc * 0.62), g, 32)
+    CAM.data.dof.focus_distance = (CAM.location - g).length + (g - h).length
+    CAM.data.dof.aperture_fstop = 2.8
+
+
+def S_7d(t, D, T):
+    m = 'closed'
+    nico7(T, mouth=m, brows=1.0, head=(rad(-20), 0, rad(3) * math.sin(T * 7)),
+          arms=dict(armN=(rad(-70), rad(-38), 0), armP=(rad(-70), rad(38), 0)))
+    buzo7(1.0, T, rad(20))
+    BZ.light.data.energy = 55
+    upd()
+    h = NICO.head.matrix_world @ Vector((0, 0, 0.3))
+    set_cam(push(t, D, h + Vector((-0.55, 0.85, 0.05)), h + Vector((-0.45, 0.7, 0.04))), h, 36, t=T, shake_amp=0.006)
+    moon_at(rad(15), rad(8))
+    focus_on(NICO, 1.6)
+
+
+# ===== SCENE 8 (66.19 - 76.24): the bell; a voice behind him - his own
+BY = SETS.BELL_Y
+N8 = (0.38, BY + 0.62)
+
+
+def nico8(T, reach=0.0, mouth='closed', brows=0.8, head=(rad(-14), 0, 0), blink=None, walk_y=0.0, tr=0.0):
+    w = walk_pose(T, 0.75, 0.35) if walk_y else {}
+    kw = dict(armN=(rad(-8 - 90 * reach), rad(-6 * reach), 0), armP=(rad(-8), rad(8), 0))
+    if walk_y:
+        kw.update(legN=w['legN'], legP=w['legP'], body_loc=w['body_loc'])
+    NICO.pose(loc=(N8[0], N8[1] + walk_y, DZ), rotz=0.0, mouth=mouth, brows=brows, head=head,
+              blink=blink_at(T % 2.4, [1.0]) if blink is None else blink, body=(0, tr * math.sin(T * 40), 0), **kw)
+
+
+def double8(T, mouth='closed', y_off=3.4):
+    NICOR.pose(loc=(N8[0] - 0.15, N8[1] + y_off, DZ), rotz=0.0, mouth=mouth, brows=-0.2, head=(rad(-6), 0, 0),
+               blink=0.0, armN=(rad(-4), rad(-6), 0), armP=(rad(-4), rad(6), 0))
+    upd()
+    DBL_LIGHT.location = NICOR.head.matrix_world @ Vector((0, 0.9, 0.6))
+    DBL_LIGHT.data.energy = 25.0
+
+
+def S_8a(t, D, T):
+    walk = max(0.0, 0.7 * (1 - t / 1.0))
+    reach = ease(clamp((t - 0.9) / 1.2))
+    nico8(T, reach=reach, walk_y=walk, head=(rad(-14 * reach), 0, 0))
+    set_cam(push(t, D, (-2.4, BY + 2.6, DZ + 1.0), (-2.1, BY + 2.3, DZ + 1.05)), (0.2, BY + 0.3, DZ + 1.35), 26)
+    moon_at(rad(-14), rad(16))
+
+
+def S_8b(t, D, T):
+    reach = 1.0 + 0.03 * ease(t / D)
+    nico8(T, reach=reach, head=(rad(-14), 0, 0))
+    PIER['bell'].rotation_euler = (0.015 * math.sin(T * 1.7), 0, 0)
+    upd()
+    hnd = NICO.hand('N')
+    set_cam(push(t, D, hnd + Vector((-0.7, 0.05, 0.12)), hnd + Vector((-0.58, 0.02, 0.1))), hnd + Vector((0.03, -0.09, 0.1)), 34)
+    moon_at(rad(15), rad(18))
+    CAM.data.dof.focus_distance = (CAM.location - hnd).length
+    CAM.data.dof.aperture_fstop = 2.0
+
+
+def S_8c(t, D, T):
+    nico8(T, reach=0.85, brows=1.0, blink=0.0, head=(rad(-6), 0, 0), tr=0.01)
+    double8(T, mouth=talk(T, 8) if 70.7 < T < 72.5 else 'closed')
+    upd()
+    h = NICO.head.matrix_world @ Vector((0, 0, 0.3))
+    set_cam(push(t, D, (-0.3, BY - 1.0, DZ + 1.0), (-0.25, BY - 0.85, DZ + 1.02)), (0.3, BY + 2.0, DZ + 1.12), 30)
+    focus_on(NICO, 4.0)
+    moon_at(rad(15), rad(18))
+
+
+def S_8d(t, D, T):
+    nico8(T, reach=0.6, brows=1.0, blink=0.0, head=(rad(-4), 0, 0), tr=0.012)
+    upd()
+    h = NICO.head.matrix_world @ Vector((0, 0, 0.28))
+    set_cam(push(t, D, h + Vector((0.18, -0.78, 0.0)), h + Vector((0.14, -0.6, 0.0))), h, 40, t=T,
+            shake_amp=0.004 if T > 73.3 else 0.0)
+    focus_on(NICO, 2.0)
+    moon_at(rad(15), rad(18))
+
+
+def S_8e(t, D, T):
+    nico8(T, reach=0.3, brows=1.0, blink=0.0, head=(rad(-4), 0, rad(-25) * ease(clamp(t / 0.8))))
+    double8(T, mouth='smile', y_off=2.4 - 0.2 * t / D)
+    upd()
+    d = NICOR.head.matrix_world.translation
+    set_cam(push(t, D, (0.95, BY + 0.1, DZ + 1.3), (0.92, BY + 0.35, DZ + 1.28)), d + Vector((0, 0, -0.2)), 36)
+    CAM.data.dof.focus_distance = (CAM.location - d).length
+    CAM.data.dof.aperture_fstop = 3.0
+    moon_at(rad(-14), rad(14))
+
+
+# ===== SCENE 9 (76.24 - 86.87): what do I do? buoy A / buoy B, comment
+BUOY_POS = {'A': (3.4, BY - 1.6), 'B': (-3.4, BY - 1.6)}
+
+
+def buoys(T):
+    for k, (o, (x, y)) in enumerate(((BUOY_A, BUOY_POS['A']), (BUOY_B, BUOY_POS['B']))):
+        o.location = (x, y, -0.12 + 0.05 * math.sin(T * 1.4 + k * 2))
+        o.rotation_euler = (0.05 * math.sin(T * 1.1 + k), 0.04 * math.sin(T * 0.9 + 1 + k), PI + (-0.25 if k == 0 else 0.25))
+
+
+def S_9a(t, D, T):
+    buoys(T)
+    k = ease(clamp((t - 0.15) / 0.6))
+    nico8(T, reach=0.0, brows=1.0, head=(rad(-4), 0, rad(-110) * k), mouth='closed')
+    NICO.root.rotation_euler.z = rad(-40) * k
+    set_cam(push(t, D, (0.95, BY + 2.5, DZ + 1.05), (0.85, BY + 2.1, DZ + 1.08)), (N8[0], N8[1], DZ + 1.15), 34)
+    moon_at(rad(14), rad(18))
+    focus_on(NICO, 2.4)
+
+
+def S_9b(t, D, T):
+    buoys(T)
+    nico8(T, reach=0.0, brows=0.9, head=(rad(10), 0, rad(-30)))
+    x, y = BUOY_POS['A']
+    set_cam(push(t, D, (x - 2.2, y + 3.0, 3.1), (x - 1.9, y + 2.6, 2.9)), (x, y, 0.9), 32)
+    moon_at(rad(-14), rad(16))
+
+
+def S_9c(t, D, T):
+    buoys(T)
+    nico8(T, reach=0.0, brows=0.9, head=(rad(10), 0, rad(30)))
+    x, y = BUOY_POS['B']
+    set_cam(push(t, D, (x + 2.2, y + 3.0, 3.1), (x + 1.9, y + 2.6, 2.9)), (x, y, 0.9), 32)
+    moon_at(rad(14), rad(16))
+
+
+def S_9d(t, D, T):
+    buoys(T)
+    nico8(T, reach=0.0, brows=0.9, head=(rad(-6), 0, rad(15) * math.sin(T * 1.5)))
+    set_cam(push(t, D, (0.3, BY + 6.0, DZ + 3.2), (0.3, BY + 7.2, DZ + 3.6)), (0.0, BY - 0.8, DZ + 0.9), 24)
+    moon_at(rad(0), rad(19))
+
+
+def S_9e(t, D, T):
+    buoys(T)
+    k = ease(clamp((t - 0.2) / 0.6))
+    nico8(T, reach=0.0, brows=0.6, head=(rad(-8), 0, 0), mouth='closed')
+    NICO.root.rotation_euler.z = rad(180) * k
+    upd()
+    h = NICO.head.matrix_world @ Vector((0, 0, 0.28))
+    c = Vector((N8[0] + 0.1, N8[1] + 1.35, DZ + 1.12))
+    set_cam(push(t, D, c, c + Vector((0, -0.25, 0))), (N8[0], N8[1], DZ + 1.05), 32)
+    focus_on(NICO, 2.4)
+    moon_at(rad(14), rad(14))
+
+
+def setup_8(on):
+    for o in NICOR.meshes():
+        o.visible_camera = on
+        o.visible_shadow = on
+        o.visible_diffuse = on
+
+
+SETUP = {'7c': mirror_glass, '8c': setup_8, '8e': setup_8}
+
+
 # ---------------------------------------------------------------- shot table
 TL = json.load(open(os.path.join(HERE, 'timeline.json')))
 SHOTS = [
@@ -408,7 +890,20 @@ SHOTS = [
     ('1d', 6.50, 9.07, S_1d, False),
     ('2a', 9.07, 10.60, S_2a, True), ('2b', 10.60, 12.40, S_2b, True), ('2c', 12.40, 14.60, S_2c, True),
     ('2d', 14.60, 16.30, S_2d, True), ('2e', 16.30, 17.84, S_2e, True),
-    ('7a', 57.83, 59.90, S_7a, False), ('7b', 59.90, 61.60, S_7b, False),
+    ('3a', 17.84, 19.70, S_3a, True), ('3b', 19.70, 21.55, S_3b, True), ('3c', 21.55, 23.40, S_3c, True),
+    ('3d', 23.40, 25.41, S_3d, True),
+    ('4a', 25.41, 27.60, S_4a, False), ('4b', 27.60, 29.50, S_4b, False), ('4c', 29.50, 30.95, S_4c, False),
+    ('4d', 30.95, 32.85, S_4d, False), ('4e', 32.85, 34.77, S_4e, False),
+    ('5a', 34.77, 36.95, S_5a, False), ('5b', 36.95, 38.95, S_5b, False), ('5c', 38.95, 40.95, S_5c, False),
+    ('5d', 40.95, 43.00, S_5d, False), ('5e', 43.00, 45.60, S_5e, False),
+    ('6a', 45.60, 47.40, S_6a, False), ('6b', 47.40, 49.30, S_6b, False), ('6c', 49.30, 51.60, S_6c, False),
+    ('6d', 51.60, 53.60, S_6d, False), ('6e', 53.60, 55.70, S_6e, False), ('6f', 55.70, 57.83, S_6f, False),
+    ('7a', 57.83, 59.90, S_7a, False), ('7b', 59.90, 61.60, S_7b, False), ('7c', 61.60, 63.80, S_7c, False),
+    ('7d', 63.80, 66.19, S_7d, False),
+    ('8a', 66.19, 68.40, S_8a, False), ('8b', 68.40, 70.60, S_8b, False), ('8c', 70.60, 72.95, S_8c, False),
+    ('8d', 72.95, 74.70, S_8d, False), ('8e', 74.70, 76.24, S_8e, False),
+    ('9a', 76.24, 78.10, S_9a, False), ('9b', 78.10, 80.35, S_9b, False), ('9c', 80.35, 82.75, S_9c, False),
+    ('9d', 82.75, 84.85, S_9d, False), ('9e', 84.85, 86.87, S_9e, False),
 ]
 
 
@@ -489,6 +984,9 @@ def frame_report(sid, f):
 
 
 # ---------------------------------------------------------------- main
+if arg('--exec', False):
+    exec(open(arg('--exec')).read())
+    sys.exit(0)
 if arg('--probe', False):
     for sid, t0, t1, fn, memory in SHOTS:
         if SHOTS_SEL and sid not in SHOTS_SEL.split(','):
@@ -530,10 +1028,14 @@ for sid, t0, t1, fn, memory in SHOTS:
     if sel and sid not in sel:
         continue
     D = (f1 - f0) / FPS
+    if sid in SETUP:
+        SETUP[sid](True)
     if CHECK:
         for f in range(f0, f1, 3):
             reset_all(); TOWN.boat_pose(BOAT, f / FPS, BOAT_PATH); fn((f - f0) / FPS, D, f / FPS); upd(); frame_report(sid, f)
         print('CHECKED', sid, flush=True)
+        if sid in SETUP:
+            SETUP[sid](False)
         continue
     if STILLS:
         for pstr in STILL_POS.split(':'):
@@ -550,4 +1052,6 @@ for sid, t0, t1, fn, memory in SHOTS:
         SC.render.filepath = os.path.join(OUT, 'f_')
         bpy.ops.render.render(animation=True)
         print('SHOT', sid, 'done', flush=True)
+    if sid in SETUP:
+        SETUP[sid](False)
 json.dump(meta, open(os.path.join(HERE, 'shots.json'), 'w'))
