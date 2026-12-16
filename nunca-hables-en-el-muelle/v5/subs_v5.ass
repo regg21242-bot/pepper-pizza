@@ -1,0 +1,69 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 1080
+PlayResY: 1920
+WrapStyle: 2
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Sub,Fredoka,86,&H00FFFFFF,&H00FFFFFF,&H00201810,&H64000000,-1,0,0,0,100,100,1,0,1,7,3,2,60,60,560,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:02.68,0:00:03.54,Sub,,0,0,0,,{\fscx92\fscy92\t(0,90,\fscx100\fscy100)}En mi pueblo,
+Dialogue: 0,0:00:03.76,0:00:04.37,Sub,,0,0,0,,{\fscx92\fscy92\t(0,90,\fscx100\fscy100)}cada año un niño
+Dialogue: 0,0:00:04.38,0:00:05.23,Sub,,0,0,0,,{\fscx92\fscy92\t(0,90,\fscx100\fscy100)}cruza el {\c&H3CD2FF&}muelle{\c&HFFFFFF&} viejo
+Dialogue: 0,0:00:05.24,0:00:05.66,Sub,,0,0,0,,{\fscx92\fscy92\t(0,90,\fscx100\fscy100)}de noche,
+Dialogue: 0,0:00:05.80,0:00:06.55,Sub,,0,0,0,,{\fscx92\fscy92\t(0,90,\fscx100\fscy100)}y si dice una sola
+Dialogue: 0,0:00:06.56,0:00:07.92,Sub,,0,0,0,,{\fscx92\fscy92\t(0,90,\fscx100\fscy100)}{\c&H3CD2FF&}palabra,{\c&HFFFFFF&} no regresa.
+Dialogue: 0,0:00:09.14,0:00:10.06,Sub,,0,0,0,,{\fscx92\fscy92\t(0,90,\fscx100\fscy100)}Beto solo dijo:
+Dialogue: 0,0:00:10.32,0:00:10.78,Sub,,0,0,0,,{\fscx92\fscy92\t(0,90,\fscx100\fscy100)}qué {\c&H3CD2FF&}frío,{\c&HFFFFFF&}
+Dialogue: 0,0:00:11.04,0:00:11.82,Sub,,0,0,0,,{\fscx92\fscy92\t(0,90,\fscx100\fscy100)}ahora es de {\c&H3CD2FF&}coral,{\c&HFFFFFF&}
+Dialogue: 0,0:00:11.98,0:00:12.73,Sub,,0,0,0,,{\fscx92\fscy92\t(0,90,\fscx100\fscy100)}y los peces duermen
+Dialogue: 0,0:00:12.74,0:00:13.38,Sub,,0,0,0,,{\fscx92\fscy92\t(0,90,\fscx100\fscy100)}en su gorra.
+Dialogue: 0,0:00:14.92,0:00:15.69,Sub,,0,0,0,,{\fscx92\fscy92\t(0,90,\fscx100\fscy100)}Maru aguantó hasta
+Dialogue: 0,0:00:15.70,0:00:16.06,Sub,,0,0,0,,{\fscx92\fscy92\t(0,90,\fscx100\fscy100)}la mitad,
+Dialogue: 0,0:00:16.34,0:00:17.23,Sub,,0,0,0,,{\fscx92\fscy92\t(0,90,\fscx100\fscy100)}entonces el mar dijo
+Dialogue: 0,0:00:17.24,0:00:17.78,Sub,,0,0,0,,{\fscx92\fscy92\t(0,90,\fscx100\fscy100)}su {\c&H3CD2FF&}nombre,{\c&HFFFFFF&}
+Dialogue: 0,0:00:17.88,0:00:18.70,Sub,,0,0,0,,{\fscx92\fscy92\t(0,90,\fscx100\fscy100)}y ella {\c&H3CD2FF&}contestó.{\c&HFFFFFF&}
+Dialogue: 0,0:00:20.36,0:00:21.23,Sub,,0,0,0,,{\fscx92\fscy92\t(0,90,\fscx100\fscy100)}Este año me toca
+Dialogue: 0,0:00:21.24,0:00:21.62,Sub,,0,0,0,,{\fscx92\fscy92\t(0,90,\fscx100\fscy100)}a mí,
+Dialogue: 0,0:00:21.84,0:00:22.40,Sub,,0,0,0,,{\fscx92\fscy92\t(0,90,\fscx100\fscy100)}soy {\c&H3CD2FF&}Nico,{\c&HFFFFFF&}
+Dialogue: 0,0:00:22.66,0:00:23.58,Sub,,0,0,0,,{\fscx92\fscy92\t(0,90,\fscx100\fscy100)}y hablo hasta dormido.
+Dialogue: 0,0:00:23.82,0:00:24.63,Sub,,0,0,0,,{\fscx92\fscy92\t(0,90,\fscx100\fscy100)}Una vez me regañaron
+Dialogue: 0,0:00:24.64,0:00:25.33,Sub,,0,0,0,,{\fscx92\fscy92\t(0,90,\fscx100\fscy100)}por platicar con
+Dialogue: 0,0:00:25.34,0:00:25.96,Sub,,0,0,0,,{\fscx92\fscy92\t(0,90,\fscx100\fscy100)}un pizarrón.
+Dialogue: 0,0:00:26.08,0:00:26.91,Sub,,0,0,0,,{\fscx92\fscy92\t(0,90,\fscx100\fscy100)}Mi abuela cruzó hace
+Dialogue: 0,0:00:26.92,0:00:27.68,Sub,,0,0,0,,{\fscx92\fscy92\t(0,90,\fscx100\fscy100)}cincuenta años.
+Dialogue: 0,0:00:27.98,0:00:28.50,Sub,,0,0,0,,{\fscx92\fscy92\t(0,90,\fscx100\fscy100)}Me dijo:
+Dialogue: 0,0:00:28.72,0:00:29.39,Sub,,0,0,0,,{\fscx92\fscy92\t(0,90,\fscx100\fscy100)}el {\c&H3CD2FF&}Buzo{\c&HFFFFFF&} no oye
+Dialogue: 0,0:00:29.40,0:00:30.00,Sub,,0,0,0,,{\fscx92\fscy92\t(0,90,\fscx100\fscy100)}tus pasos,
+Dialogue: 0,0:00:30.16,0:00:30.71,Sub,,0,0,0,,{\fscx92\fscy92\t(0,90,\fscx100\fscy100)}oye tus ganas
+Dialogue: 0,0:00:30.72,0:00:31.38,Sub,,0,0,0,,{\fscx92\fscy92\t(0,90,\fscx100\fscy100)}de contestar.
+Dialogue: 0,0:00:31.56,0:00:32.40,Sub,,0,0,0,,{\fscx92\fscy92\t(0,90,\fscx100\fscy100)}Habla con las {\c&H3CD2FF&}manos.{\c&HFFFFFF&}
+Dialogue: 0,0:00:34.18,0:00:34.78,Sub,,0,0,0,,{\fscx92\fscy92\t(0,90,\fscx100\fscy100)}Entré.
+Dialogue: 0,0:00:35.26,0:00:36.06,Sub,,0,0,0,,{\fscx92\fscy92\t(0,90,\fscx100\fscy100)}Diez pasos.
+Dialogue: 0,0:00:36.54,0:00:36.86,Sub,,0,0,0,,{\fscx92\fscy92\t(0,90,\fscx100\fscy100)}Veinte.
+Dialogue: 0,0:00:37.28,0:00:38.31,Sub,,0,0,0,,{\fscx92\fscy92\t(0,90,\fscx100\fscy100)}Algo {\c&H3CD2FF&}mojado{\c&HFFFFFF&} caminaba
+Dialogue: 0,0:00:38.32,0:00:38.84,Sub,,0,0,0,,{\fscx92\fscy92\t(0,90,\fscx100\fscy100)}a mi lado.
+Dialogue: 0,0:00:39.96,0:00:41.16,Sub,,0,0,0,,{\fscx92\fscy92\t(0,90,\fscx100\fscy100)}Yo movía las {\c&H3CD2FF&}manos,{\c&HFFFFFF&}
+Dialogue: 0,0:00:41.38,0:00:42.02,Sub,,0,0,0,,{\fscx92\fscy92\t(0,90,\fscx100\fscy100)}no tengo miedo,
+Dialogue: 0,0:00:42.20,0:00:43.00,Sub,,0,0,0,,{\fscx92\fscy92\t(0,90,\fscx100\fscy100)}no tengo miedo.
+Dialogue: 0,0:00:44.44,0:00:45.67,Sub,,0,0,0,,{\fscx92\fscy92\t(0,90,\fscx100\fscy100)}Se agachó tanto que vi
+Dialogue: 0,0:00:45.68,0:00:46.25,Sub,,0,0,0,,{\fscx92\fscy92\t(0,90,\fscx100\fscy100)}mi {\c&H3CD2FF&}reflejo{\c&HFFFFFF&} en
+Dialogue: 0,0:00:46.26,0:00:46.78,Sub,,0,0,0,,{\fscx92\fscy92\t(0,90,\fscx100\fscy100)}su vidrio,
+Dialogue: 0,0:00:47.02,0:00:47.91,Sub,,0,0,0,,{\fscx92\fscy92\t(0,90,\fscx100\fscy100)}pero mi {\c&H3CD2FF&}reflejo{\c&HFFFFFF&} estaba
+Dialogue: 0,0:00:47.92,0:00:48.74,Sub,,0,0,0,,{\fscx92\fscy92\t(0,90,\fscx100\fscy100)}moviendo la {\c&H3CD2FF&}boca.{\c&HFFFFFF&}
+Dialogue: 0,0:00:50.00,0:00:50.75,Sub,,0,0,0,,{\fscx92\fscy92\t(0,90,\fscx100\fscy100)}Estiré la mano
+Dialogue: 0,0:00:50.76,0:00:51.45,Sub,,0,0,0,,{\fscx92\fscy92\t(0,90,\fscx100\fscy100)}hacia la {\c&H3CD2FF&}campana,{\c&HFFFFFF&}
+Dialogue: 0,0:00:51.46,0:00:52.35,Sub,,0,0,0,,{\fscx92\fscy92\t(0,90,\fscx100\fscy100)}y detrás de mí
+Dialogue: 0,0:00:52.36,0:00:53.18,Sub,,0,0,0,,{\fscx92\fscy92\t(0,90,\fscx100\fscy100)}escuché una {\c&H3CD2FF&}voz.{\c&HFFFFFF&}
+Dialogue: 0,0:00:53.92,0:00:55.05,Sub,,0,0,0,,{\fscx92\fscy92\t(0,90,\fscx100\fscy100)}{\c&H3CD2FF&}Nico,{\c&HFFFFFF&} ya puedes
+Dialogue: 0,0:00:55.06,0:00:55.52,Sub,,0,0,0,,{\fscx92\fscy92\t(0,90,\fscx100\fscy100)}hablar.
+Dialogue: 0,0:00:55.88,0:00:56.82,Sub,,0,0,0,,{\fscx92\fscy92\t(0,90,\fscx100\fscy100)}Era mi {\c&H3CD2FF&}propia{\c&HFFFFFF&} {\c&H3CD2FF&}voz.{\c&HFFFFFF&}
+Dialogue: 0,0:00:58.22,0:00:58.88,Sub,,0,0,0,,{\fscx92\fscy92\t(0,90,\fscx100\fscy100)}¿Qué hago?
+Dialogue: 0,0:00:59.20,0:01:00.24,Sub,,0,0,0,,{\fscx92\fscy92\t(0,90,\fscx100\fscy100)}A. Le {\c&H3CD2FF&}contesto.{\c&HFFFFFF&}
+Dialogue: 0,0:01:00.48,0:01:00.74,Sub,,0,0,0,,{\fscx92\fscy92\t(0,90,\fscx100\fscy100)}B.
+Dialogue: 0,0:01:01.08,0:01:01.74,Sub,,0,0,0,,{\fscx92\fscy92\t(0,90,\fscx100\fscy100)}Toco la {\c&H3CD2FF&}campana.{\c&HFFFFFF&}
+Dialogue: 0,0:01:01.90,0:01:02.95,Sub,,0,0,0,,{\fscx92\fscy92\t(0,90,\fscx100\fscy100)}Comenta, y lo hago
+Dialogue: 0,0:01:02.96,0:01:03.72,Sub,,0,0,0,,{\fscx92\fscy92\t(0,90,\fscx100\fscy100)}en la parte dos.

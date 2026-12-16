@@ -9,6 +9,13 @@ OUT5 = arg('--out', os.path.join(V5, 'frames'))
 SC.render.use_motion_blur = True
 SC.render.motion_blur_shutter = 0.4
 SC.cycles.adaptive_threshold = 0.05
+if os.environ.get('FASTER'):
+    SC.cycles.adaptive_threshold = float(os.environ['FASTER'])
+    SC.cycles.transmission_bounces = 2
+    SC.cycles.transparent_max_bounces = 4
+    SC.cycles.max_bounces = 3
+if os.environ.get('NOMB'):
+    SC.render.use_motion_blur = False
 
 BUOY_POS['A'] = (2.15, BY - 1.5)
 BUOY_POS['B'] = (-2.15, BY - 1.5)
