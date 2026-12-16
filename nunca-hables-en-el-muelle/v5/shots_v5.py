@@ -7,6 +7,8 @@ MODE = arg('--mode', 'render')
 OUT5 = arg('--out', os.path.join(V5, 'frames'))
 
 SC.render.use_motion_blur = True
+SC.render.use_overwrite = False        # resumable: frames already on disk are skipped
+SC.render.use_placeholder = True
 SC.render.motion_blur_shutter = 0.4
 SC.cycles.adaptive_threshold = 0.05
 if os.environ.get('FASTER'):
@@ -14,6 +16,9 @@ if os.environ.get('FASTER'):
     SC.cycles.transmission_bounces = 2
     SC.cycles.transparent_max_bounces = 4
     SC.cycles.max_bounces = 3
+if os.environ.get('THREADS'):
+    SC.render.threads_mode = 'FIXED'
+    SC.render.threads = int(os.environ['THREADS'])
 if os.environ.get('NOMB'):
     SC.render.use_motion_blur = False
 
@@ -41,7 +46,8 @@ def ao(u):
 def fast(u):
     """fast-in, soft settle (camera push)"""
     u = clamp(u)
-    return 1 - (1 - u) ** 3
+    # keep a little speed at the end so the camera never stops dead (no near-duplicate frames)
+    return 0.8 * (1 - (1 - u) ** 3) + 0.2 * u
 
 
 def cam5(t, D, a, b, tgt_a, tgt_b=None, lens=30, lens_b=None, whip=0.0, whip_dur=0.24, roll=0.0, shk=0.0, T=0.0):
