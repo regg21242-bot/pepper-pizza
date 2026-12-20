@@ -1,0 +1,335 @@
+{
+ "total": 164.07,
+ "lines": [
+  {
+   "id": "01",
+   "t": 0.4,
+   "d": 2.227,
+   "text": "En mi pueblo, el eco lo hace mi abuela."
+  },
+  {
+   "id": "02",
+   "t": 2.807,
+   "d": 3.242,
+   "text": "Se mete en la cueva del cerro y contesta todo lo que gritas."
+  },
+  {
+   "id": "03",
+   "t": 6.549,
+   "d": 5.517,
+   "text": "Los lunes contesta rápido. Los domingos, tarde: se queda dormida."
+  },
+  {
+   "id": "04",
+   "t": 12.246,
+   "d": 3.629,
+   "text": "Si dices una grosería, el eco te contesta: «¡Esa boca!»"
+  },
+  {
+   "id": "05",
+   "t": 16.056,
+   "d": 4.723,
+   "text": "Si gritas un secreto, no lo repite. Lo apunta en una libreta."
+  },
+  {
+   "id": "06",
+   "t": 20.958,
+   "d": 3.046,
+   "text": "La niebla la hace Don Beto, con la olla de los tamales."
+  },
+  {
+   "id": "07",
+   "t": 24.185,
+   "d": 2.445,
+   "text": "Si se le quema, todo el pueblo huele a elote."
+  },
+  {
+   "id": "08",
+   "t": 26.81,
+   "d": 0.453,
+   "text": "¡Ya voy!"
+  },
+  {
+   "id": "09",
+   "t": 27.442,
+   "d": 4.176,
+   "text": "Yo, Nico, hago los truenos. Con una lámina."
+  },
+  {
+   "id": "10",
+   "t": 31.798,
+   "d": 3.2,
+   "text": "Tres por tormenta. Cuatro si hay boda."
+  },
+  {
+   "id": "11",
+   "t": 35.598,
+   "d": 2.604,
+   "text": "Hace cien años, el cerro se quedó callado."
+  },
+  {
+   "id": "12",
+   "t": 38.382,
+   "d": 1.601,
+   "text": "Gritaban y no regresaba nada."
+  },
+  {
+   "id": "13",
+   "t": 40.162,
+   "d": 3.36,
+   "text": "Mi tatarabuela subió a contestar, para que nadie se asustara."
+  },
+  {
+   "id": "14",
+   "t": 43.702,
+   "d": 2.591,
+   "text": "Desde entonces, sube una abuela por familia."
+  },
+  {
+   "id": "15",
+   "t": 46.473,
+   "d": 2.604,
+   "text": "Pero nadie se acuerda de cómo sonaba el eco de verdad."
+  },
+  {
+   "id": "16",
+   "t": 49.258,
+   "d": 2.387,
+   "text": "Hay unos señores que juran que era voz de hombre."
+  },
+  {
+   "id": "17",
+   "t": 51.824,
+   "d": 3.888,
+   "text": "Mi abuela baja ronca todas las noches y me pregunta: «¿Sí sonó igual?»"
+  },
+  {
+   "id": "18",
+   "t": 55.892,
+   "d": 1.239,
+   "text": "Yo le digo que igualito."
+  },
+  {
+   "id": "19",
+   "t": 57.312,
+   "d": 0.959,
+   "text": "Nunca lo he oído."
+  },
+  {
+   "id": "20",
+   "t": 58.87,
+   "d": 2.853,
+   "text": "Hasta que una mañana, a mi abuela se le acabó la voz."
+  },
+  {
+   "id": "21",
+   "t": 61.903,
+   "d": 1.446,
+   "text": "Todo el pueblo le llevó algo."
+  },
+  {
+   "id": "22",
+   "t": 63.529,
+   "d": 1.354,
+   "text": "El cartero, miel."
+  },
+  {
+   "id": "23",
+   "t": 65.063,
+   "d": 1.926,
+   "text": "Maru, un té que sabía a calcetín."
+  },
+  {
+   "id": "24",
+   "t": 67.168,
+   "d": 3.44,
+   "text": "Don Beto, un tamal. «Para la garganta.»"
+  },
+  {
+   "id": "25",
+   "t": 70.788,
+   "d": 1.086,
+   "text": "Yo le di mi bufanda."
+  },
+  {
+   "id": "26",
+   "t": 72.054,
+   "d": 3.549,
+   "text": "Le alcanzó para un solo grito. El último."
+  },
+  {
+   "id": "27",
+   "t": 75.784,
+   "d": 3.476,
+   "text": "Mi abuela dijo: «Si es el último eco, que sea bonito.»"
+  },
+  {
+   "id": "28",
+   "t": 79.44,
+   "d": 3.43,
+   "text": "Contestó la canción de cumpleaños. Completa."
+  },
+  {
+   "id": "29",
+   "t": 83.47,
+   "d": 2.892,
+   "text": "¿Tú qué le gritarías al cerro? Comenta."
+  },
+  {
+   "id": "30",
+   "t": 87.062,
+   "d": 2.275,
+   "text": "La noche siguiente subí a hacer los truenos."
+  },
+  {
+   "id": "31",
+   "t": 89.516,
+   "d": 0.913,
+   "text": "Uno… dos…"
+  },
+  {
+   "id": "32",
+   "t": 90.609,
+   "d": 1.915,
+   "text": "Y el cerro contestó: «Tres.»"
+  },
+  {
+   "id": "33",
+   "t": 92.704,
+   "d": 1.267,
+   "text": "Yo no había dicho tres."
+  },
+  {
+   "id": "34",
+   "t": 94.471,
+   "d": 5.122,
+   "text": "Mi abuela estaba en su cama. Con bufanda. Sin voz."
+  },
+  {
+   "id": "35",
+   "t": 99.773,
+   "d": 2.465,
+   "text": "Grité mi nombre. «¡Nico!»"
+  },
+  {
+   "id": "36",
+   "t": 102.418,
+   "d": 2.395,
+   "text": "Y el cerro me contestó antes de que terminara."
+  },
+  {
+   "id": "37",
+   "t": 105.513,
+   "d": 1.912,
+   "text": "Mi abuela tiene malas las rodillas."
+  },
+  {
+   "id": "38",
+   "t": 107.605,
+   "d": 1.791,
+   "text": "Tardamos toda la noche en subirla."
+  },
+  {
+   "id": "39",
+   "t": 109.576,
+   "d": 3.405,
+   "text": "Junto las manos y gritó con lo poquito que le quedaba: «¿Eres tú?»"
+  },
+  {
+   "id": "40",
+   "t": 113.162,
+   "d": 4.196,
+   "text": "Y el cerro le contestó con su voz. La de cuando era niña."
+  },
+  {
+   "id": "41",
+   "t": 117.538,
+   "d": 1.891,
+   "text": "Quiso decir algo y no le salió nada."
+  },
+  {
+   "id": "42",
+   "t": 120.129,
+   "d": 1.728,
+   "text": "El cerro nunca se quedó callado."
+  },
+  {
+   "id": "43",
+   "t": 122.037,
+   "d": 5.44,
+   "text": "Hace cien años, todos gritaban al mismo tiempo. Nadie se callaba a escuchar."
+  },
+  {
+   "id": "44",
+   "t": 127.657,
+   "d": 4.014,
+   "text": "Y los señores también tenían razón: a veces sí contesta con voz de hombre."
+  },
+  {
+   "id": "45",
+   "t": 131.851,
+   "d": 2.297,
+   "text": "Cuando Don Beto ronca en la cueva de al lado."
+  },
+  {
+   "id": "46",
+   "t": 134.328,
+   "d": 2.595,
+   "text": "El primer domingo, el eco contestó a tiempo."
+  },
+  {
+   "id": "47",
+   "t": 137.104,
+   "d": 3.87,
+   "text": "Todos voltearon a ver a mi abuela. ¡Yo estaba dormida!"
+  },
+  {
+   "id": "48",
+   "t": 141.153,
+   "d": 3.14,
+   "text": "Alguien dijo una grosería y nadie le dijo «esa boca»."
+  },
+  {
+   "id": "49",
+   "t": 144.473,
+   "d": 1.664,
+   "text": "Tuvimos que decírselo nosotros."
+  },
+  {
+   "id": "50",
+   "t": 146.317,
+   "d": 6.322,
+   "text": "Y la libreta de secretos… mi abuela la tiró al mar. Sin leerla. Casi."
+  },
+  {
+   "id": "51",
+   "t": 153.239,
+   "d": 2.624,
+   "text": "Suscríbete antes de que el cerro diga tu nombre."
+  },
+  {
+   "id": "52",
+   "t": 156.043,
+   "d": 1.219,
+   "text": "Ya dijo 300."
+  },
+  {
+   "id": "53",
+   "t": 157.762,
+   "d": 1.896,
+   "text": "Anoche grité «buenas noches»."
+  },
+  {
+   "id": "54",
+   "t": 159.838,
+   "d": 1.561,
+   "text": "Y me contestaron dos voces."
+  },
+  {
+   "id": "55",
+   "t": 161.799,
+   "d": 0.891,
+   "text": "Una era la mía."
+  }
+ ]
+}
